@@ -1,6 +1,6 @@
 # stare.pub
 
-> stare.pub resolves U.S. case law citations to the full text of the case. It aggregates published case law, 7.7 million decisions from 1658 to 2026, from sources including the Harvard Caselaw Access Project (CAP) and CourtListener (Free Law Project); CourtListener's records cover cases CAP doesn't have, including the decisions after CAP's last volumes. stare.pub produces it all as static, self-hostable data: the citation index, the case records, the reporter map and the schemas. There is no API, no account, no key and no server to call; resolving a citation is two or three plain HTTPS GETs, and the same files work from a mirror.
+> stare.pub resolves U.S. case law citations to the full text of the case. It aggregates published case law, 7.7 million decisions from 1658 to 2026, from sources including the Harvard Caselaw Access Project (CAP) and CourtListener (Free Law Project); CourtListener's records cover cases CAP doesn't have, including the decisions after CAP's last volumes. stare.pub produces it all as static, self-hostable data: the citation index, the case records, the reporter map and the schemas. An agent fetches the files a question needs straight from the site and caches them: resolving a citation is two or three plain HTTPS GETs, nothing meters the reads and there are no keys to manage. Anyone who wants the whole corpus can mirror it, and the same files work from the copy.
 
 ## Resolving a citation
 
@@ -58,7 +58,7 @@ Index files under `v/<version>/` and the case files never change once published;
 
 ## Local tools
 
-The `stare` command-line tool resolves citations and prints case text from the same static files, and `stare mcp` serves the Model Context Protocol over stdio from it, so an agent can resolve citations and check a brief through tools running on its own machine (`check_brief`, `get_case`, `resolve_citation`, `find_citations_in_text`, `index_info`). Linux binaries for x86_64 and aarch64 are attached to the `stare-cli-v*` releases at https://github.com/codexpublicus/stare/releases, with the agent skill; it isn't in a package registry. stare.pub hosts no MCP server; anything that runs, runs on your side.
+The `stare` command-line tool resolves citations and prints case text from the same static files, and `stare mcp` serves the Model Context Protocol over stdio from it, so an agent can resolve citations and check a brief through tools running on its own machine (`check_brief`, `get_case`, `resolve_citation`, `find_citations_in_text`, `index_info`). Linux binaries for x86_64 and aarch64 are attached to the `stare-cli-v*` releases at https://github.com/codexpublicus/stare/releases, with the agent skill; it isn't in a package registry. `stare mcp` gives any MCP client direct access to the opinions, served from stare.pub or from your own copy: it runs on your machine, caches what it fetches, and reads a mirror in place of stare.pub when `STARE_INDEX` and `STARE_DATA` name one.
 
 ## Crawling and use
 

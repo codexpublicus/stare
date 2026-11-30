@@ -68,7 +68,7 @@ export function figures(c) {
       `${decisionsLabel} from ${yearSpan}, from ${sourcesPhrase(c, 'long')}; CourtListener's records ` +
       "cover cases CAP doesn't have, including the decisions after CAP's last volumes. stare.pub produces it all as static, " +
       'self-hostable data: the citation index, the case records, the reporter map and the schemas. ' +
-      'There is no API, no account, no key and no server to call; resolving a citation is two or three plain HTTPS GETs, ' +
-      'and the same files work from a mirror.',
+      'An agent fetches the files a question needs straight from the site and caches them: resolving a citation is two or three plain HTTPS GETs, ' +
+      'nothing meters the reads and there are no keys to manage. Anyone who wants the whole corpus can mirror it, and the same files work from the copy.',
   };
 }

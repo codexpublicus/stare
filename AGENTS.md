@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Codex Publicus** (stare.pub) is a free, serverless, publicly accessible system for resolving and searching U.S. case law citations. All interfaces are static files on object storage — no backend, no API, no database to run.
+**Codex Publicus** (stare.pub) is a free, serverless, publicly accessible system for resolving and searching U.S. case law citations. All interfaces are static files on object storage: a browser, a script or an agent fetches the files a question needs and caches them, or mirrors the whole corpus. In copy, describe that direct access; don't define the project by what it lacks (no API, no account, no rate limit).
 
 **Mission**: Preserve the complete Harvard Caselaw Access Project (CAP) dataset — full text, OCR data, and scanned reporter volumes — and build a permanent, open citation resolution and search system over that data.
 

@@ -20,9 +20,9 @@ import SiteHead from '../components/SiteHead.astro';
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<SiteHead />
 		<title>stare.pub — U.S. Case Law Citation Resolution</title>
-		<meta name="description" content="Free, serverless U.S. case law citation resolution. Look up any case by citation, all in your browser, with no server and no account." />
+		<meta name="description" content="Free U.S. case law citation resolution. Look up any case by citation in your browser, or let your agent read the opinions straight from the static files." />
 		<meta property="og:title" content="§tare.pub — Free U.S. Case Law Lookup" />
-		<meta property="og:description" content={`Resolve legal citations to full case text and original scanned pages. ${coverage}. No server, no account.`} />
+		<meta property="og:description" content={`Resolve legal citations to full case text and original scanned pages. ${coverage}. Static files your browser or your agent reads directly.`} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://stare.pub" />
 		<meta property="og:image" content="https://stare.pub/og-image.png" />
@@ -53,7 +53,7 @@ import SiteHead from '../components/SiteHead.astro';
 			<div class="landing-hero">
 				<h1 class="landing-brand"><Brand variant="hero" /></h1>
 				<p class="landing-tagline">Free, open U.S. case law lookup</p>
-				<p class="landing-desc">Resolve legal citations to full case text and original scanned pages.<br>No server. No account. Just static files and your browser.</p>
+				<p class="landing-desc">Resolve legal citations to full case text and original scanned pages.<br>Every case is published as static files your browser, or your agent, reads directly.</p>
 			</div>
 
 			<p class="landing-input-hint">Enter a citation, or words to search for</p>
@@ -120,7 +120,7 @@ import SiteHead from '../components/SiteHead.astro';
 					<div class="landing-tool-icon">&#9000;</div>
 					<div class="landing-tool-text">
 						<strong>CLI + AI skill</strong>
-						<span>Check citations from your terminal, or let your AI assistant verify case references while you write.</span>
+						<span>Check citations from your terminal. <code>stare mcp</code> gives any MCP client direct access to the opinions, served from stare.pub or from your own copy.</span>
 						<span class="landing-tool-links"><a href="https://github.com/codexpublicus/stare/releases?q=stare-cli&amp;expanded=true">Download the CLI (Linux)</a> · <a href="https://github.com/codexpublicus/stare/tree/main/skills/stare-citations">Get the skill</a></span>
 					</div>
 				</div>
