@@ -74,6 +74,10 @@ stare config set index /path/to/local/index
 stare cache status
 ```
 
+If an index lookup fails, `stare check` prints the rest of the report and exits nonzero.
+The affected citations say “couldn't check” (`lookup_failed` in `--json` and MCP's
+`check_brief`). A missing volume still gives `not_held`.
+
 `--index`/`--data` flags (or `STARE_INDEX`/`STARE_DATA` env vars, or `stare config set`)
 override the default sources (`https://idx.stare.pub` and `https://data.stare.pub/cap`).
 Downloaded and resolved files are cached under `~/.cache/stare/`. `stare resolve`, `stare list`

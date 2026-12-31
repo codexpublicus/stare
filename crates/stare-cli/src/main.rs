@@ -279,6 +279,9 @@ fn check_citations(file: &str, src: &Sources, json: bool) -> Result<()> {
     } else {
         print_report(&report);
     }
+    if report.lookup_failures() > 0 {
+        bail!("couldn't check all citations against the index");
+    }
     Ok(())
 }
 
@@ -353,6 +356,7 @@ fn print_checked(c: &CheckedCitation, form_count: Option<usize>) {
     }
     match c.status {
         CheckStatus::External => print!("  → {}", c.external_url.as_deref().unwrap_or("")),
+        CheckStatus::LookupFailed => print!("  → couldn't check the index"),
         CheckStatus::HeldMiss => print!(
             "  → no case found at this page in {} vol. {}",
             c.reporter.as_deref().or(c.slug.as_deref()).unwrap_or(""),
