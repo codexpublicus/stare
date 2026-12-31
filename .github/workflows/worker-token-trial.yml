@@ -1,0 +1,144 @@
+name: worker token trial
+
+# Temporary, run by hand: tries CLOUDFLARE_WORKER_API_TOKEN, a Cloudflare token
+# limited to the stare-pub Worker, which is meant to replace the account-wide
+# CLOUDFLARE_API_TOKEN. site.yml and release.yml still use the old one, so a
+# failed trial leaves nothing to revert.
+#
+#   gh workflow run worker-token-trial.yml -f command=preview
+#   gh workflow run worker-token-trial.yml -f command=deploy
+#
+# Both use the newest site release: its tag's wrangler.jsonc and worker/, and
+# the web/dist attached to it.
+#
+# - preview: `wrangler versions upload` to the `token-trial` preview alias, with
+#   one added file so there is an asset to upload. Production doesn't change.
+# - deploy: `wrangler deploy` of that release, unmodified. Production gets the
+#   files it already has. This is not a way to release.
+#
+# The new token can't publish a custom domain, so `routes` is emptied in the
+# checkout here, not in the repository. With no routes, wrangler sends no
+# custom domain request and stare.pub stays attached.
+#
+# The secret is in the `production` environment, which admits only runs from
+# main. A run from another branch is meant to be refused.
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: preview uploads a version, deploy redeploys the newest release to stare.pub
+        type: choice
+        options:
+          - preview
+          - deploy
+        default: preview
+
+# release.yml's group: a trial and a release never run at once, so the release
+# redeployed here is still the newest when it's deployed. Don't start a trial
+# while a release is waiting: GitHub keeps one waiting run per group and
+# cancels the older one.
+concurrency:
+  group: site-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Try the one-Worker token (${{ inputs.command }})
+    if: github.repository == 'codexpublicus/stare'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+
+      - name: Find the newest site release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" \
+            --jq '.[].ref | sub("^refs/tags/"; "")' | node scripts/calver.mjs --newest)
+          test -n "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          persist-credentials: false
+
+      - name: Unpack the release's web/dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          name="stare-site-$TAG.tar.gz"
+          gh release download "$TAG" --dir "$RUNNER_TEMP/asset" --pattern "$name" --pattern "$name.sha256"
+          (cd "$RUNNER_TEMP/asset" && sha256sum -c "$name.sha256")
+          mkdir -p web/dist
+          tar -xzf "$RUNNER_TEMP/asset/$name" -C web/dist
+          scripts/check-release-dist web/dist
+
+      - name: Empty routes in this checkout
+        run: |
+          set -euo pipefail
+          sed -i -E 's/^( *"routes": )\[.*\](,?)$/\1[]\2/' wrangler.jsonc
+          grep -qE '^ *"routes": \[\],?$' wrangler.jsonc
+          git diff -- wrangler.jsonc
+
+      - name: Upload a preview version
+        if: inputs.command == 'preview'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TAG: ${{ steps.release.outputs.tag }}
+          MARK: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          echo "$MARK" > web/dist/token-trial.txt
+          npx --yes wrangler@4.156.2 versions upload --preview-alias token-trial \
+            --message "One-Worker token trial of $TAG" | tee "$RUNNER_TEMP/wrangler.txt"
+          # The two lines site.yml reads its URLs from, and what they serve
+          for label in "Version Preview URL" "Version Preview Alias URL"; do
+            url=$(sed -n "s/^$label: //p" "$RUNNER_TEMP/wrangler.txt")
+            if [ -z "$url" ]; then
+              echo "::error::no $label in wrangler's output"
+              exit 1
+            fi
+            for _ in 1 2 3 4 5 6; do
+              got=$(curl -fsS "$url/token-trial.txt" || true)
+              [ "$got" != "$MARK" ] || break
+              sleep 10
+            done
+            if [ "$got" != "$MARK" ]; then
+              echo "::error::$url doesn't serve this run's file"
+              exit 1
+            fi
+            echo "- $label: $url" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+      - name: Redeploy the newest release
+        if: inputs.command == 'deploy'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKER_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.156.2 deploy --tag "$TAG" --message "Release $TAG (one-Worker token trial)"
+          curl -fsS --retry 5 --retry-all-errors https://stare.pub/ -o "$RUNNER_TEMP/index.html"
+          grep -qF "$TAG" "$RUNNER_TEMP/index.html"
+          echo "Redeployed $TAG; https://stare.pub serves it" >> "$GITHUB_STEP_SUMMARY"

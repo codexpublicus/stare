@@ -1022,6 +1022,12 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
   don't trigger other workflows, so nothing may depend on `on: push: tags` or `on: release`.
   Re-running a failed release reuses the tag already on the merge commit, and refuses once a
   newer release exists, so an old run can't roll production back.
+- **The one-Worker token trial** (`worker-token-trial.yml`, by hand, temporary): tries
+  `CLOUDFLARE_WORKER_API_TOKEN`, which can deploy the `stare-pub` Worker and nothing else, on
+  the newest release's own files: `command=preview` uploads a version to the `token-trial`
+  preview alias, `command=deploy` redeploys that release to production unchanged. The secret is
+  in the `production` environment, which admits only `main`. Everything else still uses
+  `CLOUDFLARE_API_TOKEN`. It is not a way to release.
 - **After a release**, the dispatched `release-prepare.yml` closes a release PR with nothing
   left in it, and if the merged `CHANGELOG.md` kept a preview heading that turned out wrong
   (the PR merged on a later day), opens "chore(release): sync CHANGELOG.md with the release
