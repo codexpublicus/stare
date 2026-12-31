@@ -982,6 +982,8 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
   step checks), and `https://preview-stare-pub.nick-441.workers.dev` serves nothing. A new
   binding, variable or secret for stare.pub's Worker has to work on this one too: what's in
   `wrangler.jsonc` does by itself, a secret set outside it doesn't.
+  Never run `wrangler deploy --name preview-stare-pub` with this `wrangler.jsonc`: its `routes`
+  would move stare.pub to the preview Worker, if the token in use may do that.
 - **Which smoke specs a PR runs** (#294): `web/e2e/inputs.js` lists each spec's inputs (the
   files it tests, the WASM, citare's bundle and the reporter map as built, and the live index
   and scans manifests), and `web/e2e/select.mjs` hashes them after the build. A PR skips a
