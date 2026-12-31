@@ -8,7 +8,7 @@ root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 repo=codexpublicus/stare
 main=${MAIN_REF:-origin/main}
 site=https://stare.pub
-preview=https://main-stare-pub.nick-441.workers.dev
+preview=https://main-preview-stare-pub.nick-441.workers.dev
 idx=https://idx.stare.pub
 ghx() { env -u GITHUB_TOKEN -u GH_TOKEN gh "$@"; }
 g() { git -C "$root" "$@"; }

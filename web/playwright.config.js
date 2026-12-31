@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = process.env.STARE_BASE_URL;
 if (!baseURL) {
-  throw new Error('Set STARE_BASE_URL to the site to test, e.g. https://main-stare-pub.nick-441.workers.dev');
+  throw new Error('Set STARE_BASE_URL to the site to test, e.g. https://main-preview-stare-pub.nick-441.workers.dev');
 }
 
 // CI's smoke-test action sets STARE_SMOKE_REPORT to have a JSON report written there,
