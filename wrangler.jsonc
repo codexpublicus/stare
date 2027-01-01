@@ -11,7 +11,12 @@
     "directory": "./web/dist",
     "not_found_handling": "single-page-application"
   },
-  "workers_dev": true,
+  // No stare-pub.nick-441.workers.dev: it was a second public copy of the site, without
+  // noindex. preview_urls is its own setting, and is set here so it never follows that one.
+  "workers_dev": false,
   "preview_urls": true,
-  "routes": [{ "pattern": "stare.pub", "custom_domain": true }]
+  // stare.pub is a Custom Domain the org's infrastructure stack declares. With no routes here
+  // `wrangler deploy` makes no custom domain request and leaves it attached; the release token
+  // has no zone permission to attach one.
+  "routes": []
 }

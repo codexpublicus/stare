@@ -51,7 +51,7 @@ export const WASM_PRELOADS_MARK = '/*stare:wasm-preloads*/[]';
 export function addLinks(links, doc) {
   var host = doc.location && doc.location.hostname;
   var upstream = !host
-    || /^(?:(?:[a-z0-9-]+\.)*stare\.pub|(?:[a-z0-9-]+-)?stare-pub\.nick-441\.workers\.dev)\.?$/.test(String(host).toLowerCase());
+    || /^(?:(?:[a-z0-9-]+\.)*stare\.pub|[a-z0-9-]+-stare-pub\.nick-441\.workers\.dev)\.?$/.test(String(host).toLowerCase());
   for (var i = 0; i < links.length; i++) {
     if (!upstream && links[i].rel === 'preconnect') continue;
     var l = doc.createElement('link');

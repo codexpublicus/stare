@@ -933,7 +933,7 @@ edge rules and the LFS proxy) and `codexpublicus/codexpublicus.org` (umbrella si
 Gorsuch library is at gorsuch.codexpublicus.org.
 
 Shared Cloudflare values come from the org's infrastructure stack (Pulumi), not from any
-per-site config. That stack owns stare.pub's zone and DNS, the `stare-pub-idx` R2 bucket and
+per-site config. That stack owns stare.pub's zone, DNS and Custom Domain, the `stare-pub-idx` R2 bucket and
 `idx.stare.pub` (since 2026-09-27; see codexpublicus/stare#3), the `codex-data` R2 bucket, the
 Workers deploy tokens, the Actions secrets that carry them, and the `preview-stare-pub`
 Worker that previews are uploaded to. citare is public and the build fetches it over https,
@@ -946,7 +946,10 @@ stare.pub has no email of its own. The published contact address is `info@codexp
 stare.pub is the `stare-pub` Worker (Workers Static Assets, `web/dist`, with `worker/index.js`
 answering only the requests no file matches that aren't navigations; see "Permanent case
 addresses"), attached to the apex
-as a Wrangler custom domain. The one sanctioned path to production is merging the release PR.
+as a Custom Domain. The infrastructure stack declares that domain; `routes` in `wrangler.jsonc`
+is empty, and `wrangler deploy` then leaves the domain alone. `workers_dev` is false, so there
+is no `stare-pub.nick-441.workers.dev`; its version URLs (`preview_urls`) stay on, and
+Cloudflare marks them `noindex`. The one sanctioned path to production is merging the release PR.
 Review workflow changes in PRs with care.
 
 Every job runs on GitHub-hosted runners (`runs-on: ubuntu-24.04`), with a timeout. Toolchains
@@ -982,8 +985,10 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
   step checks), and `https://preview-stare-pub.nick-441.workers.dev` serves nothing. A new
   binding, variable or secret for stare.pub's Worker has to work on this one too: what's in
   `wrangler.jsonc` does by itself, a secret set outside it doesn't.
-  Never run `wrangler deploy --name preview-stare-pub` with this `wrangler.jsonc`: its `routes`
-  would move stare.pub to the preview Worker, if the token in use may do that.
+  `versions upload` doesn't send `workers_dev`, `preview_urls` or `routes`, so those in
+  `wrangler.jsonc` are stare.pub's Worker's only, and this Worker's version and alias URLs stay
+  on by its own setting. Never run `wrangler deploy --name preview-stare-pub`: it would send
+  them. Never put stare.pub back in `routes`, which would also let such a deploy move the domain.
 - **Which smoke specs a PR runs** (#294): `web/e2e/inputs.js` lists each spec's inputs (the
   files it tests, the WASM, citare's bundle and the reporter map as built, and the live index
   and scans manifests), and `web/e2e/select.mjs` hashes them after the build. A PR skips a
@@ -1010,7 +1015,10 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
   `site.yml`, `.github/actions/build-site/` and `.github/actions/build-web/`) after the commit in `scripts/release-baseline` are releasable; docs, chore, ci, test, build, style and refactor are
   hidden, and with nothing releasable there's no PR. The version in the PR is a preview.
 - **Releasing** (`release.yml`, when the bot's release PR from `release/next` merges into
-  `main`): a read-only build job waits for the merge commit's push checks and refuses if any
+  `main`): the merge only starts it, by dispatching `release.yml` on `main` with the PR's
+  number, because the `production` environment refuses a run of the merged PR's own event (next
+  item). The dispatched run checks that the number is a merged release PR of the bot's, then a
+  read-only build job waits for the merge commit's push checks and refuses if any
   failed, then computes the tag from the tags as they stand after the wait, `vYYYY.MM.DD.N` in
   UTC with N one more than the day's highest existing release (`scripts/calver.mjs`). It
   doesn't rebuild the Rust side: it downloads the `site-wasm` artifact (the stare-wasm module
@@ -1018,7 +1026,7 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
   ran cargo fmt, clippy, the tests and the smoke suite on that exact commit, and reruns only
   the Astro build (`.github/actions/build-web`), since the footer's tag and the changelog
   regenerated for it differ from the main preview's. It has no git credentials on disk while
-  npm runs. The artifact is kept 30 days, so re-running a
+  npm runs. The artifact is kept 3 days, so re-running a
   release older than that fails at the download. A second job, which runs no build code,
   creates the tag on the merge commit through the API (refusing if it exists elsewhere),
   refuses if a newer release tag exists, creates the GitHub Release with the git-cliff notes,
@@ -1032,12 +1040,20 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
   don't trigger other workflows, so nothing may depend on `on: push: tags` or `on: release`.
   Re-running a failed release reuses the tag already on the merge commit, and refuses once a
   newer release exists, so an old run can't roll production back.
-- **The one-Worker token trial** (`worker-token-trial.yml`, by hand, temporary): tries
-  `CLOUDFLARE_WORKER_API_TOKEN`, which can deploy the `stare-pub` Worker and nothing else, on
-  the newest release's own files: `command=preview` uploads a version to the `token-trial`
-  preview alias, `command=deploy` redeploys that release to production unchanged. The secret is
-  in the `production` environment, which admits only `main`. `release.yml` still uses
-  `CLOUDFLARE_API_TOKEN`. It is not a way to release.
+- **The release's Cloudflare token**: the job that tags and deploys runs in the `production`
+  environment, whose `CLOUDFLARE_WORKER_API_TOKEN` can deploy the `stare-pub` Worker and nothing
+  else, with no zone permission. The environment admits only runs on `main`, with no admin
+  bypass. GitHub's docs give a merged pull request's `closed` event the base branch as its ref,
+  but the environment rule checks it as `refs/pull/N/merge` and refuses it, which is why the
+  release is dispatched on `main`. Never add `refs/pull/*/merge` to the environment: any
+  branch's pull request could then read the token. Keep jobs that run build code out of it.
+- **A release that fails**: refused by the environment, it leaves no tag, since GitHub applies
+  the rule before the job starts. Later, the tag and GitHub Release can exist without the deploy
+  or the `stare-site` asset. Use "Re-run failed jobs" on the dispatched run, within 7 days while
+  its `release` artifact is kept; secrets are read again, so a replaced token takes effect. If
+  `release.yml` itself was at fault, merge the fix and run `gh workflow run release.yml --ref main
+  -f pr=<release PR>`, within 3 days while `site-wasm` is kept: it reuses the tag. A fault in
+  `wrangler.jsonc` or the site needs a new release, since those come from the merge commit.
 - **After a release**, the dispatched `release-prepare.yml` closes a release PR with nothing
   left in it, and if the merged `CHANGELOG.md` kept a preview heading that turned out wrong
   (the PR merged on a later day), opens "chore(release): sync CHANGELOG.md with the release
@@ -1075,7 +1091,7 @@ the infrastructure stack), so CI runs on them without an approval, and `release.
 release PR only from `codexpublicus-yeet[bot]`. Without those values `release-prepare.yml`
 fails; there is no `GITHUB_TOKEN` fallback, and the repo setting "Allow GitHub Actions to
 create and approve pull requests" is off. Wrangler is
-pinned to 4.156.2 for previews and 4.141.0 for releases, git-cliff to 2.14.2, and Actions by commit SHA. `.mise/config.toml` pins
+pinned to 4.156.2, git-cliff to 2.14.2, and Actions by commit SHA. `.mise/config.toml` pins
 wasm-bindgen to the version in `Cargo.lock`: wasm-pack runs whatever `wasm-bindgen` is on PATH
 to check its version, and a global mise shim with no version set fails that check (#156).
 Bump the pin with the lockfile. Locally, `mise run check`,
