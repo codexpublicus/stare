@@ -277,15 +277,15 @@ fn labelled_pages_resolve_and_check() {
 
         let label = |l: &str| stare::index::PageKey::Label(l.into());
         assert_eq!(
-            check_page_key(&src, "a2d", 31, &label("xxix")),
+            check_page_key(&src, "a2d", 31, &label("xxix")).unwrap(),
             (true, true, None)
         );
         assert_eq!(
-            check_page_key(&src, "a2d", 31, &label("supp. 1")),
+            check_page_key(&src, "a2d", 31, &label("supp. 1")).unwrap(),
             (true, true, None)
         );
         assert_eq!(
-            check_page_key(&src, "a2d", 31, &label("xxx")),
+            check_page_key(&src, "a2d", 31, &label("xxx")).unwrap(),
             (true, false, None)
         );
         let cites = stare::cite::detect_citations("See 31 A.2d xxix.");

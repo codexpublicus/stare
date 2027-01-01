@@ -25,7 +25,7 @@ pub struct Sources {
     /// The CAP data source: a URL (`https://data.stare.pub/cap`) or a directory.
     pub data: String,
     /// The index manifest, fetched on first use (see [`Sources::manifest`]).
-    manifest: OnceLock<Option<stare::manifest::Manifest>>,
+    manifest: OnceLock<anyhow::Result<Option<stare::manifest::Manifest>>>,
     /// The central directories of the zips read by range requests, by URL
     /// ([`case_text`]).
     zip_directories: Mutex<HashMap<String, Arc<Vec<stare::ziprange::Entry>>>>,
@@ -50,7 +50,7 @@ impl Sources {
         manifest: Option<stare::manifest::Manifest>,
     ) -> Self {
         let src = Sources::new(index, data);
-        let _ = src.manifest.set(manifest);
+        let _ = src.manifest.set(Ok(manifest));
         src
     }
 
@@ -68,9 +68,16 @@ impl Sources {
     /// copy saved by the last successful fetch is used, so cached index files are still
     /// found offline. None when there's neither.
     pub fn manifest(&self) -> Option<&stare::manifest::Manifest> {
+        self.checked_manifest().ok().flatten()
+    }
+
+    /// Keep a failed fetch distinct from an index without a manifest.
+    fn checked_manifest(&self) -> anyhow::Result<Option<&stare::manifest::Manifest>> {
         self.manifest
-            .get_or_init(|| fetch::fetch_manifest(self).ok())
+            .get_or_init(|| fetch::fetch_optional_manifest(self))
             .as_ref()
+            .map(Option::as_ref)
+            .map_err(|e| anyhow::anyhow!("{e:#}"))
     }
 
     /// Where an index file (`a3d/138.bin`) is, relative to the index source, and its

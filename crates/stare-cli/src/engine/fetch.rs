@@ -97,7 +97,15 @@ pub fn fetch_optional_index(src: &Sources, path: &str) -> Result<Option<Vec<u8>>
     if let Some(data) = config::cache_get("bins", &key) {
         return Ok(Some(data));
     }
-    let source = &src.index;
+    let data = read_optional_index(&src.index, &key)?;
+    if let Some(bytes) = &data {
+        let _ = config::cache_set("bins", &key, bytes);
+    }
+    Ok(data)
+}
+
+/// Read from the source itself. Only a missing file means absence.
+fn read_optional_index(source: &str, key: &str) -> Result<Option<Vec<u8>>> {
     let data = if Sources::is_url(source) {
         let url = format!("{}/{}", source, key);
         let client = client()?;
@@ -111,13 +119,13 @@ pub fn fetch_optional_index(src: &Sources, path: &str) -> Result<Option<Vec<u8>>
         }
         response.bytes()?.to_vec()
     } else {
-        let path = PathBuf::from(source).join(&key);
-        if !path.exists() {
-            return Ok(None);
+        let path = PathBuf::from(source).join(key);
+        match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(e).with_context(|| format!("failed to read {}", path.display())),
         }
-        std::fs::read(&path).with_context(|| format!("failed to read {}", path.display()))?
     };
-    let _ = config::cache_set("bins", &key, &data);
     Ok(Some(data))
 }
 
@@ -154,21 +162,21 @@ pub fn fetch_url(url: &str) -> Result<Vec<u8>> {
 /// (`bins/manifest.json`, which `stare download` writes too) is only read when the
 /// source can't be reached.
 pub fn fetch_manifest(src: &Sources) -> Result<stare::manifest::Manifest> {
-    let fetched = if Sources::is_url(&src.index) {
-        fetch_url(&format!("{}/manifest.json", src.index))
-    } else {
-        let path = PathBuf::from(&src.index).join("manifest.json");
-        std::fs::read(&path).with_context(|| format!("manifest not found: {}", path.display()))
-    };
-    match fetched {
-        Ok(bytes) => {
+    fetch_optional_manifest(src)?.context("manifest.json not found")
+}
+
+/// An older index may have no manifest. A failed read with no cached
+/// copy leaves us unable to tell which build to check.
+pub(super) fn fetch_optional_manifest(src: &Sources) -> Result<Option<stare::manifest::Manifest>> {
+    match read_optional_index(&src.index, "manifest.json") {
+        Ok(Some(bytes)) => {
             let manifest = stare::manifest::Manifest::parse(&bytes)?;
             let _ = config::cache_set("bins", crate::MANIFEST_CACHE_KEY, &bytes);
-            Ok(manifest)
+            Ok(Some(manifest))
         }
-        Err(e) => match config::cache_get("bins", crate::MANIFEST_CACHE_KEY) {
-            Some(bytes) => stare::manifest::Manifest::parse(&bytes),
-            None => Err(e),
+        missing => match config::cache_get("bins", crate::MANIFEST_CACHE_KEY) {
+            Some(bytes) => stare::manifest::Manifest::parse(&bytes).map(Some),
+            None => missing.map(|_| None),
         },
     }
 }

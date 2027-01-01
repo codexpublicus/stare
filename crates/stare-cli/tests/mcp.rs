@@ -378,6 +378,21 @@ fn thousands(n: u64) -> String {
     out
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn check_brief_reports_an_unreadable_index() {
+    let m = common::mirror_at("v2026.10.19");
+    // A truncated gzip header. Plain text is also a valid index encoding.
+    std::fs::write(m.index().join("v/v2026.10.19/a3d/250.idx.gz"), [0x1f, 0x8b]).unwrap();
+    let client = connect(options(&m)).await;
+    let r = call(&client, "check_brief", json!({"text":"See 250 A.3d 100."})).await;
+    let v = r.structured_content.as_ref().unwrap();
+    assert_eq!(v["summary"]["lookup_failed"], 1);
+    assert_eq!(v["summary"]["not_held"], 0);
+    assert_eq!(v["citations"][0]["status"], "lookup_failed");
+    assert_eq!(v["cited_cases"][0]["status"], "lookup_failed");
+    assert!(text(&r).contains("couldn't check"));
+}
+
 /// check_brief pages its lists with a cursor, and its citations are `stare check
 /// --json`'s, byte for byte, once `case_ref` and `reader_url` are dropped.
 #[tokio::test(flavor = "multi_thread")]

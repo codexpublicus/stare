@@ -89,12 +89,13 @@ fn case_schema() -> Value {
     })
 }
 
-const STATUSES: [&str; 10] = [
+const STATUSES: [&str; 11] = [
     "found",
     "found_alias",
     "found_partner",
     "held_miss",
     "not_held",
+    "lookup_failed",
     "ambiguous",
     "external",
     "statute",
@@ -140,7 +141,7 @@ pub fn tools() -> Vec<Tool> {
         Tool::new(
             "resolve_citation",
             format!(
-                "Look up one case citation in stare.pub's index of U.S. case law (the Caselaw Access Project's cases and CourtListener's records). Give the citation as written ('31 A.2d 647', 'Waterman v. Railway Express Agency, 31 A.2d 657 (1943)'), in the slug form ('a2d 31 647'), or as reporter, volume and page; add the citing text's case_name and year, and the run's other printings in parallel, to settle a page several cases start on. Status: found (and found_alias, found_partner, with a provenance label) means the case exists; held_miss means stare.pub holds the volume and no case starts at that page, the strongest sign of a fabricated or mistyped citation; not_held means stare.pub doesn't hold the volume, so the citation is unverified, not false (case_links lists where to try); ambiguous lists every case at the page. {LIMITS}"
+                "Look up one case citation in stare.pub's index of U.S. case law (the Caselaw Access Project's cases and CourtListener's records). Give the citation as written ('31 A.2d 647', 'Waterman v. Railway Express Agency, 31 A.2d 657 (1943)'), in the slug form ('a2d 31 647'), or as reporter, volume and page; add the citing text's case_name and year, and the run's other printings in parallel, to settle a page several cases start on. Status: found (and found_alias, found_partner, with a provenance label) means the case exists; held_miss means stare.pub holds the volume and no case starts at that page, the strongest sign of a fabricated or mistyped citation; not_held means stare.pub doesn't hold the volume, so the citation is unverified, not false (case_links lists where to try); lookup_failed means the index could not be checked. ambiguous lists every case at the page. {LIMITS}"
             ),
             object(json!({
                 "type": "object",
@@ -211,7 +212,7 @@ pub fn tools() -> Vec<Tool> {
         Tool::new(
             "check_brief",
             format!(
-                "Check every citation in a document (a brief, a memo, a draft opinion) against stare.pub's index, the way stare.pub's brief checker does: each citation looked up, parallel citations reconciled, a page several cases start on settled by the citing text's case name, and the citations grouped by the case they cite. Returns a summary, the cited cases (with each case's name, to compare with the name the text gives) and the citations, {ITEMS_DEFAULT} at a time with next_cursor. Use it first on any text with case citations; then read each case a proposition relies on with get_case and find. held_miss is the strongest sign of a fabricated or mistyped citation; not_held means unverified, not false; needs_review means a run's printings open different cases. Reads up to {CHECK_MAX_CHARS} characters; no case text is returned. {LIMITS}"
+                "Check every citation in a document (a brief, a memo, a draft opinion) against stare.pub's index, the way stare.pub's brief checker does: each citation looked up, parallel citations reconciled, a page several cases start on settled by the citing text's case name, and the citations grouped by the case they cite. Returns a summary, the cited cases (with each case's name, to compare with the name the text gives) and the citations, {ITEMS_DEFAULT} at a time with next_cursor. Use it first on any text with case citations; then read each case a proposition relies on with get_case and find. held_miss is the strongest sign of a fabricated or mistyped citation; not_held means unverified, not false; lookup_failed means the index could not be checked. needs_review means a run's printings open different cases. Reads up to {CHECK_MAX_CHARS} characters; no case text is returned. {LIMITS}"
             ),
             object(json!({
                 "type": "object",

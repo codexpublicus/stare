@@ -751,6 +751,7 @@ fn resolve_citation(call: &mut Call, input: ResolveInput) -> ToolResult<Answer> 
         "not_held" => format!(
             "{raw}: not_held. stare.pub doesn't hold this volume; that means unverified, not false. Try the links."
         ),
+        "lookup_failed" => format!("{raw}: lookup_failed. Couldn't check the index."),
         "external" | "statute" => format!("{raw}: a statute or regulation ({}), not a case.", r.status),
         s => format!("{raw}: {s}."),
     };
@@ -1083,7 +1084,14 @@ fn brief_summary(report: &CheckReport) -> Value {
             }
         ));
     }
-    json!({
+    let failures = report.lookup_failures();
+    if failures > 0 {
+        line.push_str(&format!(
+            ", couldn't check {}",
+            plural(failures, "citation", "citations")
+        ));
+    }
+    let mut summary = json!({
         "cited_cases": cases,
         "resolvable": report.resolvable,
         "found": count(&[CheckStatus::Found, CheckStatus::FoundAlias]),
@@ -1095,7 +1103,11 @@ fn brief_summary(report: &CheckReport) -> Value {
         "statutes": report.statutes,
         "citations": report.citations.len(),
         "line": line,
-    })
+    });
+    if failures > 0 {
+        summary["lookup_failed"] = failures.into();
+    }
+    summary
 }
 
 fn check_brief(call: &mut Call, input: CheckInput) -> ToolResult<Answer> {

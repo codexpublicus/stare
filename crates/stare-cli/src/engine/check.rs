@@ -30,6 +30,8 @@ pub enum CheckStatus {
     HeldMiss,
     /// stare.pub doesn't hold the volume; the case links may have it.
     NotHeld,
+    /// The index could not be read. Nothing can be inferred about coverage.
+    LookupFailed,
     /// A short form citare couldn't tie to an earlier citation.
     NoAntecedent,
     /// Nothing to look up: no reporter, volume or page.
@@ -46,6 +48,7 @@ impl CheckStatus {
             CheckStatus::Statute => "statute",
             CheckStatus::HeldMiss => "held_miss",
             CheckStatus::NotHeld => "not_held",
+            CheckStatus::LookupFailed => "lookup_failed",
             CheckStatus::NoAntecedent => "no_antecedent",
             CheckStatus::Unchecked => "unchecked",
         }
@@ -125,130 +128,203 @@ pub fn check_page(
         volume,
         &stare::index::PageKey::Number(page as usize),
     )
+    .unwrap()
 }
 
-/// `check_page` for a page as the index keys it: a number, or a label (`xxix`), which
-/// the `.bin` files keep in the folder's `.multi`.
-pub fn check_page_key(
+/// A page lookup and the entries that justified it. Keep them together so that
+/// reconciling, picking by name and reporting all use the same read.
+#[derive(Default)]
+struct PageLookup {
+    held: bool,
+    found: bool,
+    entries: Vec<stare::idx::Entry>,
+}
+
+impl PageLookup {
+    fn via(&self) -> Option<String> {
+        self.entries.first().and_then(|e| e.via.clone())
+    }
+
+    fn case_via(&self, case: &str) -> Option<String> {
+        self.entries.iter().find_map(|e| {
+            let (reporter, folder, file) = e.alias_target()?;
+            (stare::parallel::alias_case(reporter, folder, file) == case)
+                .then(|| e.via.clone())
+                .flatten()
+        })
+    }
+}
+
+fn lookup_page(
     src: &Sources,
     slug: &str,
     volume: u32,
     key: &stare::index::PageKey,
-) -> (bool, bool, Option<String>) {
-    use super::fetch::{fetch_bin, fetch_multi};
+) -> Result<PageLookup> {
+    use super::fetch::{fetch_multi, fetch_optional_index};
     let cited = volume.to_string();
-    let held_by_manifest = src.manifest().is_some_and(|m| m.holds_volume(slug, &cited));
-    if let Ok(Some(entries)) = idx_entries(src, slug, &cited, key) {
-        let alias_only = src
-            .manifest()
-            .is_some_and(|m| m.has_alias_volume(slug, &cited));
+    let manifest = src.checked_manifest()?;
+    let held_by_manifest = manifest.is_some_and(|m| m.holds_volume(slug, &cited));
+    if let Some(entries) = idx_entries(src, slug, &cited, key)? {
+        let alias_only = manifest.is_some_and(|m| m.has_alias_volume(slug, &cited));
         let found = !entries.is_empty();
-        let via = entries.first().and_then(|e| e.via.clone());
-        return ((held_by_manifest || !alias_only) || found, found, via);
+        return Ok(PageLookup {
+            held: held_by_manifest || !alias_only || found,
+            found,
+            entries,
+        });
     }
+    // A 404 (or a missing local file) means absence. Other read errors
+    // leave the lookup undecided unless a different part supplies a hit.
+    let bin = |v: &str| fetch_optional_index(src, &format!("{slug}/{v}.bin"));
     let page = match key {
         stare::index::PageKey::Number(n) => *n as u32,
         stare::index::PageKey::Label(label) => {
-            let multi = fetch_multi(src, slug, &cited).ok().flatten();
+            let multi = fetch_multi(src, slug, &cited)?;
             let labeled = stare::index::parse_labeled(multi.as_deref().unwrap_or(""));
             let found = !stare::index::lookup_label(&labeled, label).is_empty();
-            let held = found || held_by_manifest || fetch_bin(src, slug, &cited).is_ok();
-            return (held, found, None);
+            let held = found || held_by_manifest || bin(&cited)?.is_some();
+            return Ok(PageLookup {
+                held,
+                found,
+                ..Default::default()
+            });
         }
     };
     let mut candidates = vec![cited.clone()];
-    if let Some(m) = src.manifest() {
+    if let Some(m) = manifest {
         for v in m.candidates(slug, &cited, page) {
             if !candidates.contains(&v) {
                 candidates.push(v);
             }
         }
     }
-    let found = stare::manifest::locate(&candidates, page, |v| fetch_bin(src, slug, v)).is_ok();
-    let held = found || held_by_manifest || fetch_bin(src, slug, &cited).is_ok();
-    (held, found, None)
+    let mut held = held_by_manifest;
+    let mut failure = None;
+    for v in candidates {
+        match bin(&v) {
+            Ok(Some(bytes)) => {
+                if stare::index::lookup(&bytes, page as usize).is_some() {
+                    return Ok(PageLookup {
+                        held: true,
+                        found: true,
+                        ..Default::default()
+                    });
+                }
+                held |= v == cited;
+            }
+            Ok(None) => {}
+            Err(e) => {
+                failure.get_or_insert(e);
+            }
+        }
+    }
+    if let Some(e) = failure {
+        return Err(e);
+    }
+    Ok(PageLookup {
+        held,
+        ..Default::default()
+    })
 }
 
-pub fn check_status(src: &Sources, c: &stare::cite::DetectedCitation) -> CheckStatus {
+/// `check_page` for a page as the index keys it. A failed read isn't a miss.
+pub fn check_page_key(
+    src: &Sources,
+    slug: &str,
+    volume: u32,
+    key: &stare::index::PageKey,
+) -> Result<(bool, bool, Option<String>)> {
+    let page = lookup_page(src, slug, volume, key)?;
+    Ok((page.held, page.found, page.via()))
+}
+
+struct CitationLookup {
+    status: CheckStatus,
+    page: PageLookup,
+    cases: Vec<String>,
+    refs: Vec<(String, stare::parallel::CaseRef)>,
+}
+
+impl CitationLookup {
+    fn status_only(status: CheckStatus) -> Self {
+        Self {
+            status,
+            page: PageLookup::default(),
+            cases: Vec::new(),
+            refs: Vec::new(),
+        }
+    }
+}
+
+fn lookup(src: &Sources, c: &stare::cite::DetectedCitation) -> CitationLookup {
     let Some(t) = check_target(c) else {
-        return CheckStatus::NoAntecedent;
+        return CitationLookup::status_only(CheckStatus::NoAntecedent);
     };
     if t.external_url.is_some() {
         // A statute's text is the place for a plain `Id.`; with a pin
         // (`Id. § 1985`) it is a different section, which nothing here
         // can link to.
-        return if c.is_short_form() && c.pin.is_some() {
+        return CitationLookup::status_only(if c.is_short_form() && c.pin.is_some() {
             CheckStatus::Statute
         } else {
             CheckStatus::External
-        };
+        });
     }
     if t.law {
-        return CheckStatus::Statute;
+        return CitationLookup::status_only(CheckStatus::Statute);
     }
-    let (Some(slug), Some(volume), Some(page)) =
+    let (Some(slug), Some(volume), Some(key)) =
         (t.slug.as_deref(), t.volume, t.page.and_then(cited_page))
     else {
-        return CheckStatus::Unchecked;
+        return CitationLookup::status_only(CheckStatus::Unchecked);
     };
-    match check_page_key(src, slug, volume, &page) {
+    let page = match lookup_page(src, slug, volume, &key) {
+        Ok(page) => page,
+        Err(_) => return CitationLookup::status_only(CheckStatus::LookupFailed),
+    };
+    let status = match (page.held, page.found, page.via()) {
         (_, true, Some(_)) => CheckStatus::FoundAlias,
         (_, true, None) => CheckStatus::Found,
         (true, false, _) => CheckStatus::HeldMiss,
         (false, false, _) if !t.case_links.is_empty() => CheckStatus::NotHeld,
         _ => CheckStatus::Unchecked,
+    };
+    if !page.found {
+        return CitationLookup::status_only(status);
+    }
+    let volume = volume.to_string();
+    let entries: Vec<_> = page.entries.iter().collect();
+    let refs = stare::parallel::page_case_refs(slug, &volume, &key, &entries);
+    let cases = if refs.is_empty() {
+        // A legacy index names only the page's first case.
+        vec![stare::parallel::case_at(slug, &volume, &key)]
+    } else {
+        refs.iter().map(|(id, _)| id.clone()).collect()
+    };
+    CitationLookup {
+        status,
+        page,
+        cases,
+        refs,
     }
 }
 
-/// Every case at the page of a citation that is found, the one a reader opens first, as
-/// [`stare::parallel::page_cases`] names them (#204), so a parallel citation through an
-/// alias and the citation it is an alias of meet, even at a page several cases start
-/// on. Without the unified index, the page's first case alone. The index files it
-/// reads are cached by then.
+pub fn check_status(src: &Sources, c: &stare::cite::DetectedCitation) -> CheckStatus {
+    lookup(src, c).status
+}
+
+/// Every case at the page of a citation that is found, the one a reader opens first.
 pub fn check_cases(src: &Sources, c: &stare::cite::DetectedCitation) -> Vec<String> {
-    let Some(t) = check_target(c) else {
-        return Vec::new();
-    };
-    let (Some(page), Some(slug), Some(volume)) = (
-        t.page.and_then(cited_page),
-        t.slug,
-        t.volume.map(|v| v.to_string()),
-    ) else {
-        return Vec::new();
-    };
-    if let Ok(Some(entries)) = idx_entries(src, &slug, &volume, &page) {
-        let entries: Vec<&stare::idx::Entry> = entries.iter().collect();
-        let cases = stare::parallel::page_cases(&slug, &volume, &page, &entries);
-        if !cases.is_empty() {
-            return cases;
-        }
-    }
-    vec![stare::parallel::case_at(&slug, &volume, &page)]
+    lookup(src, c).cases
 }
 
-/// [`check_cases`] with where each case is read from, for its name (#212); empty
-/// without the unified index.
+/// [`check_cases`] with where each case is read from, for its name (#212).
 pub fn check_case_refs(
     src: &Sources,
     c: &stare::cite::DetectedCitation,
 ) -> Vec<(String, stare::parallel::CaseRef)> {
-    let Some(t) = check_target(c) else {
-        return Vec::new();
-    };
-    let (Some(page), Some(slug), Some(volume)) = (
-        t.page.and_then(cited_page),
-        t.slug,
-        t.volume.map(|v| v.to_string()),
-    ) else {
-        return Vec::new();
-    };
-    match idx_entries(src, &slug, &volume, &page) {
-        Ok(Some(entries)) => {
-            let entries: Vec<&stare::idx::Entry> = entries.iter().collect();
-            stare::parallel::page_case_refs(&slug, &volume, &page, &entries)
-        }
-        _ => Vec::new(),
-    }
+    lookup(src, c).refs
 }
 
 /// The `via` of the alias at a citation's page that names `case`, if one does.
@@ -257,21 +333,29 @@ pub fn check_case_via(
     c: &stare::cite::DetectedCitation,
     case: &str,
 ) -> Option<String> {
-    let t = check_target(c)?;
-    let entries = idx_entries(
-        src,
-        t.slug.as_deref()?,
-        &t.volume?.to_string(),
-        &cited_page(t.page?)?,
-    )
-    .ok()
-    .flatten()?;
-    entries.into_iter().find_map(|e| {
-        let (reporter, folder, file) = e.alias_target()?;
-        (stare::parallel::alias_case(reporter, folder, file) == case)
-            .then_some(e.via)
-            .flatten()
-    })
+    lookup(src, c).page.case_via(case)
+}
+
+type Lookups<'a> = std::collections::HashMap<(&'a str, Option<&'a str>), CitationLookup>;
+
+// A case's short forms use the same page, even when pinned elsewhere. A
+// statute's short form may name a different section and has its own status.
+fn lookup_key(c: &stare::cite::DetectedCitation) -> (&str, Option<&str>) {
+    match &c.antecedent {
+        Some(a) if a.law.is_none() && a.external_url.is_none() => (&a.matched_text, None),
+        Some(a) => (&c.matched_text, Some(&a.matched_text)),
+        None => (&c.matched_text, None),
+    }
+}
+
+fn lookups<'a>(src: &Sources, detected: &'a [stare::cite::DetectedCitation]) -> Lookups<'a> {
+    let mut out = Lookups::new();
+    for c in detected {
+        if c.citation_type != "UnknownCitation" {
+            out.entry(lookup_key(c)).or_insert_with(|| lookup(src, c));
+        }
+    }
+    out
 }
 
 /// How a citation's case was picked by the citing text's case name (#212).
@@ -335,6 +419,15 @@ pub fn names_pick(
     detected: &[stare::cite::DetectedCitation],
     parallels: &std::collections::HashMap<String, ParallelVerdict>,
 ) -> std::collections::HashMap<String, ByName> {
+    names_pick_with(src, detected, parallels, &lookups(src, detected))
+}
+
+fn names_pick_with(
+    src: &Sources,
+    detected: &[stare::cite::DetectedCitation],
+    parallels: &std::collections::HashMap<String, ParallelVerdict>,
+    checked: &Lookups<'_>,
+) -> std::collections::HashMap<String, ByName> {
     let mut out = std::collections::HashMap::new();
     // The official printings picked on their whole page (D90), by raw string.
     let mut official_picks: std::collections::HashMap<String, ByName> = Default::default();
@@ -345,13 +438,11 @@ pub fn names_pick(
         let Some(name) = c.case_name.as_deref().or(c.history_name.as_deref()) else {
             continue;
         };
-        if !matches!(
-            check_status(src, c),
-            CheckStatus::Found | CheckStatus::FoundAlias
-        ) {
+        let result = &checked[&lookup_key(c)];
+        if !matches!(result.status, CheckStatus::Found | CheckStatus::FoundAlias) {
             continue;
         }
-        let refs = check_case_refs(src, c);
+        let refs = &result.refs;
         let verdict = parallels.get(&c.matched_text);
         let open: Vec<String> = match verdict {
             Some(v) if !v.conflicts.is_empty() => continue,
@@ -572,9 +663,7 @@ pub fn reconcile_parallels(
 /// whose status is [`CheckStatus::FoundAlias`]. The index files it reads are cached by
 /// then.
 pub fn check_via(src: &Sources, c: &stare::cite::DetectedCitation) -> Option<String> {
-    let t = check_target(c)?;
-    let page = cited_page(t.page?)?;
-    check_page_key(src, t.slug.as_deref()?, t.volume?, &page).2
+    lookup(src, c).page.via()
 }
 
 /// How a citation's case was picked by name, as `stare check --json` gives it.
@@ -601,6 +690,8 @@ pub struct CheckedCitation {
     pub conflicts: Vec<String>,
     /// The places in the text that cite its case in this form.
     pub count: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<&'static str>,
     pub external_url: Option<String>,
     /// Its cited case, as an index into [`CheckReport::grouping`]'s groups.
     pub group: usize,
@@ -652,6 +743,14 @@ pub struct CheckReport {
 }
 
 impl CheckReport {
+    /// Count every failed citation, even when its group has a resolvable primary.
+    pub fn lookup_failures(&self) -> usize {
+        self.citations
+            .iter()
+            .filter(|c| c.status == CheckStatus::LookupFailed)
+            .count()
+    }
+
     /// How many cited cases aren't statutes.
     pub fn cited_cases(&self) -> usize {
         self.primaries.len() - self.statutes
@@ -669,18 +768,14 @@ impl CheckReport {
 /// Check every citation in `text`.
 pub fn check_text(src: &Sources, text: &str) -> CheckReport {
     let detected = stare::cite::detect_citations(text);
-    let mut statuses = std::collections::HashMap::new();
+    let checked = lookups(src, &detected);
     let parallels = reconcile_parallels(
         &detected,
-        |c| {
-            *statuses
-                .entry(c.matched_text.clone())
-                .or_insert_with(|| check_status(src, c))
-        },
-        |c| check_cases(src, c),
+        |c| checked[&lookup_key(c)].status,
+        |c| checked[&lookup_key(c)].cases.clone(),
     );
     // The case the citing text's name picks at a shared page (#212).
-    let picked = names_pick(src, &detected, &parallels);
+    let picked = names_pick_with(src, &detected, &parallels, &checked);
 
     // One entry per citation and antecedent: every `Id.` that refers to
     // the same case shares one, and `Id.`s that refer to different cases
@@ -699,10 +794,9 @@ pub fn check_text(src: &Sources, text: &str) -> CheckReport {
         if !seen.insert((c.matched_text.clone(), antecedent.clone())) {
             continue;
         }
-        let mut status = check_status(src, c);
-        let mut via = (status == CheckStatus::FoundAlias)
-            .then(|| check_via(src, c))
-            .flatten();
+        let result = &checked[&lookup_key(c)];
+        let mut status = result.status;
+        let mut via = result.page.via();
         // A full citation's own verdict, or a short form's antecedent's partner.
         let own = parallels
             .get(&c.matched_text)
@@ -729,7 +823,7 @@ pub fn check_text(src: &Sources, text: &str) -> CheckReport {
                     .or_else(|| partner.as_ref().and_then(|p| picked.get(p)))
                     .map(|b| b.case.clone())
                     .or_else(|| own.and_then(|v| v.case.clone()))
-                    .or_else(|| check_cases(src, c).into_iter().next())
+                    .or_else(|| result.cases.first().cloned())
             })
             .flatten();
         // At a page with several aliases, the alias that names the case it opens. A
@@ -739,14 +833,10 @@ pub fn check_text(src: &Sources, text: &str) -> CheckReport {
             let fallback = via
                 .take()
                 .filter(|_| !by_name.is_some_and(|b| b.official.is_some()));
-            via = check_case_via(src, c, case).or(fallback);
+            via = result.page.case_via(case).or(fallback);
         }
         let needs_review = !conflicts.is_empty();
-        let page_cases = if matches!(status, CheckStatus::Found | CheckStatus::FoundAlias) {
-            check_case_refs(src, c)
-        } else {
-            Vec::new()
-        };
+        let page_cases = result.refs.clone();
         let run_cases = match own.and_then(|v| v.case.as_ref().map(|case| (case, v))) {
             Some((case, v)) if v.tied.is_empty() => vec![case.clone()],
             Some((_, v)) => v.tied.clone(),
@@ -768,6 +858,7 @@ pub fn check_text(src: &Sources, text: &str) -> CheckReport {
                 .unwrap_or_default(),
             conflicts,
             count: 0,
+            error: (status == CheckStatus::LookupFailed).then_some("couldn't check the index"),
             external_url: target
                 .as_ref()
                 .and_then(|t| t.external_url)
