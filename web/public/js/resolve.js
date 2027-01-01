@@ -7,7 +7,7 @@ import {
   citedSlug, foldedInto, hasIdx, indexPath, isVolumeKey, loadManifest, volumeCandidates,
 } from './manifest.js';
 import { loadWasm, WasmLoadError } from './wasm.js';
-import { casePlaces, fileSeq, isOfficialVia, numberedCases, pickNumbered } from './pagecases.js';
+import { casePlaces, fileSeq, isOfficialVia, isOwn, numberedCases, pickNumbered } from './pagecases.js';
 import { citedPage, filePage, labelCases, pageKey } from './pagekey.js';
 import { parseSpan, readSpanText, spanKey, SpanError } from './zipspan.js';
 
@@ -275,8 +275,11 @@ export async function resolveFile(reporter, folder, file, onStatus, deps = {}) {
       const places = casePlaces(entries, volume, cited, file);
       if (!places.length) throw new NotListedError();
       const [at] = places;
-      const cases = numberedCases(at.entries, cited, volume !== cited).filter((c) => c.own);
-      const result = await resolveCap(reporter, cited, at.page, cases, cases.find((c) => c.file === file), onStatus, deps);
+      const there = numberedCases(at.entries, cited, volume !== cited);
+      const pick = pickNumbered(there, at.seq);
+      // A case listed after another folder's own is shown alone.
+      const cases = pick.own ? there.filter((c) => c.own) : [pick];
+      const result = await resolveCap(reporter, cited, at.page, cases, pick, onStatus, deps);
       return { ...result, places, pageEntries: at.entries };
     }
   }
@@ -330,6 +333,8 @@ async function resolveEntries(reporter, cited, page, entries, onStatus, seq, fol
   if (pick.source === 'cl') return resolveCl(reporter, cited, page, pick.records, onStatus, seq);
   if (!pick.at.own) {
     const result = await resolveFile(pick.reporter, pick.volume, pick.at.file, onStatus);
+    // The volume's own case in another of its folders wasn't cited as anything else.
+    if (isOwn(pick.at.entry)) return result;
     return { ...result, allCases: [pick.at.file], alias: aliasAt(reporter, cited, page, pick.at.via) };
   }
   const result = await resolveCap(reporter, pick.volume, page, pick.cases, pick.at, onStatus);

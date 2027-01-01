@@ -86,7 +86,8 @@ export function casePlaces(entries, volume, folder, file) {
   for (const page of pages) {
     const there = atPage(entries, page);
     const cases = numberedCases(there, folder, only);
-    const hit = cases.find((c) => c.own && c.file === file);
+    // Not always among the page's own: another folder's case can be first there.
+    const hit = cases.find((c) => isOwn(c.entry) && c.folder === String(folder) && c.file === file);
     if (hit) places.push({ page: pageKey(page), seq: hit.seq, first: hit === cases[0], via: hit.via, entries: there });
   }
   return places.sort((a, b) => Number(isOfficialVia(b.via)) - Number(isOfficialVia(a.via)));

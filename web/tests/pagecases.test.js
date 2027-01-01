@@ -83,6 +83,14 @@ describe('casePlaces', () => {
     assert.deepEqual(casePlaces(entriesOf('xxix,cap,xxix-02\n'), '1', '1', 'xxix-02').map((p) => [p.page, p.seq]), [['xxix', 2]]);
   });
 
+  // 1 N.C. (nc/1 and its other folders): page 109 is where the scan of another folder has a
+  // case, and officially 0110-01's.
+  test("a case officially at a page where another folder's case comes first", () => {
+    const nc = entriesOf('109,cap,1-3/0109-01\n109,cap,nc/1/0110-01,via=official:nc\n110,cap,0110-02\n');
+    assert.deepEqual(casePlaces(nc, '1', '1', '0110-01').map((p) => [p.page, p.seq, p.first]), [[109, 2, false]]);
+    assert.equal(pickNumbered(numberedCases(at(nc, 109), '1'), 2).file, '0110-01');
+  });
+
   test('every case of the volume opens again from the address it is given', () => {
     const files = new Set(njl.filter((e) => e.source === 'cap').map((e) => e.case_file));
     for (const file of files) {
@@ -161,6 +169,12 @@ describe('resolveFile', () => {
   test('a case at its own page has no note', async () => {
     const r = await resolveFile('njl', '3', '0653-01', noStatus, reader('653,cap,0653-01,zip=5:6:8\n'));
     assert.deepEqual([r.page, r.seq, r.alias], [653, 1, null]);
+  });
+
+  test("a case officially at a page where another folder's case comes first", async () => {
+    const text = '109,cap,3-2/0109-01,zip=1:2:8\n109,cap,njl/3/0110-01,via=official:njl,zip=5:6:8\n';
+    const r = await resolveFile('njl', '3', '0110-01', noStatus, reader(text));
+    assert.deepEqual([r.caseFile, r.page, r.seq, r.allCases, r.caseData.name], ['0110-01', 109, 2, ['0110-01'], 'case at 5']);
   });
 
   test("a file the index doesn't list is an error, and nothing is read for it", async () => {
