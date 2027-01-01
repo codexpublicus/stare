@@ -5,6 +5,13 @@ import {
   ALT_FAILED, ALT_NONE, ALT_PARTIAL, buildRows, classifyEntries, estimateRows, findAltSources,
   ledgerSources, pageAliases, rowHtml, shownOf,
 } from '../public/js/altsources.js';
+import { atScanPage } from './places.js';
+
+// buildRows's `places` for these cases: each at the page its file name has.
+const PLACES = new Map([
+  ['cap:a2d/711/1003-01', { page: 1003, seq: 1, first: true }],
+  ['cap:pa/551/0552-01', { page: 552, seq: 1, first: true }],
+]);
 
 // Wynnewood Development, Inc. v. Bank & Trust Co., printed at 551 Pa. 552 and 711 A.2d 1003:
 // the index lines (build v2026.11.05.3), the case JSONs' citations, and its row in ledger
@@ -43,6 +50,7 @@ const deps = (extra = {}) => ({
     const entries = INDEX[`${reporter}/${volume}/${page}`];
     return entries ? { held: true, entries } : { held: false, entries: [] };
   },
+  placeOf: atScanPage,
   ...extra,
 });
 
@@ -75,7 +83,7 @@ describe('classifyEntries', () => {
   });
   test('another volume\'s case is a CAP printing; several cases on its page are all named', () => {
     assert.deepEqual(classifyEntries(A2D_1003, PARSED['711 A.2d 1003'], shown), {
-      kind: 'cap', targets: [{ reporter: 'a2d', folder: '711', file: '1003-01' }], via: null,
+      kind: 'cap', targets: [{ reporter: 'a2d', folder: '711', file: '1003-01', seq: 1 }], via: null,
     });
     const two = [
       { page: '1003', source: 'cap', case_file: '1003-01' },
@@ -113,7 +121,7 @@ describe('buildRows', () => {
   const selfCite = { text: '551 Pa. 552', cited: PARSED['551 Pa. 552'], outcome: { kind: 'self' } };
 
   test('a printing named by a citation, an alias and the ledger is one row; the record another', () => {
-    const rows = buildRows({ cites: [selfCite, a2dCite], aliases: pageAliases(PA_552, shown), ledger: ledgerSources(ROW), shown });
+    const rows = buildRows({ cites: [selfCite, a2dCite], aliases: pageAliases(PA_552, shown), ledger: ledgerSources(ROW), shown, places: PLACES });
     assert.deepEqual(rows, [
       { label: '711 A.2d 1003', source: 'cap', href: '#a2d/711/1003-01', external: false, note: null },
       {
@@ -124,14 +132,14 @@ describe('buildRows', () => {
   });
 
   test("named only by CourtListener's metadata, a printing says so", () => {
-    const rows = buildRows({ aliases: pageAliases(PA_552, shown), shown });
+    const rows = buildRows({ aliases: pageAliases(PA_552, shown), shown, places: PLACES });
     assert.equal(rows[0].label, 'a2d 711 1003');
     assert.equal(rows[0].note, "Listed through CourtListener's citation metadata");
   });
 
   test('from the A.2d printing, the ledger gives the Pa. printing and the record', () => {
     const a2d = shownOf(capCase(A2D, A2D_CITES));
-    const rows = buildRows({ cites: [{ text: '711 A.2d 1003', cited: PARSED['711 A.2d 1003'], outcome: { kind: 'self' } }], ledger: ledgerSources(ROW), shown: a2d });
+    const rows = buildRows({ cites: [{ text: '711 A.2d 1003', cited: PARSED['711 A.2d 1003'], outcome: { kind: 'self' } }], ledger: ledgerSources(ROW), shown: a2d, places: PLACES });
     assert.deepEqual(rows.map((r) => [r.label, r.source, r.href]), [
       ['pa 551 552', 'cap', '#pa/551/552-01'],
       ['Opinion cluster 2162554', 'cl', 'https://www.courtlistener.com/opinion/2162554/'],
@@ -141,7 +149,7 @@ describe('buildRows', () => {
 
   test('a page several cases start on opens the one the ledger names, else the page', () => {
     const cited = PARSED['711 A.2d 1003'];
-    const outcome = { kind: 'cap', targets: [{ reporter: 'a2d', folder: '711', file: '1003-01' }, { reporter: 'a2d', folder: '711', file: '1003-02' }], via: null };
+    const outcome = { kind: 'cap', targets: [{ reporter: 'a2d', folder: '711', file: '1003-01', seq: 1 }, { reporter: 'a2d', folder: '711', file: '1003-02', seq: 2 }], via: null };
     const ledger = { printings: [{ reporter: 'a2d', folder: '711', file: '1003-02' }], clusters: [] };
     assert.equal(buildRows({ cites: [{ text: '711 A.2d 1003', cited, outcome }], ledger, shown })[0].href, '#a2d/711/1003-02');
     const page = buildRows({ cites: [{ text: '711 A.2d 1003', cited, outcome }], shown });
@@ -241,6 +249,7 @@ describe("a CAP case's official citation", () => {
   const GREENFIELD = { sources: ['cap:br/358/0846-01', 'cap:f-appx/206/0846-01', 'cl-cluster:45361'] };
   const lookups = [];
   const greenfieldDeps = {
+    placeOf: atScanPage,
     parse: async () => ({ reporter: 'f-appx', volume: '358', page: 846 }),
     entriesAt: async (...at) => {
       lookups.push(at.join('/'));
@@ -261,9 +270,78 @@ describe("a CAP case's official citation", () => {
   test("a parallel citation the ledger doesn't list says so", () => {
     const shown = shownOf(capCase(BR, CITES));
     const cited = { reporter: 'f-appx', volume: '358', page: 846 };
-    const outcome = { kind: 'cap', targets: [{ reporter: 'f-appx', folder: '358', file: '0846-01' }], via: null };
+    const outcome = { kind: 'cap', targets: [{ reporter: 'f-appx', folder: '358', file: '0846-01', seq: 1 }], via: null };
     const rows = buildRows({ cites: [{ text: "358 F. App'x 846", cited, outcome }], ledger: ledgerSources(GREENFIELD), shown });
     assert.equal(rows[0].note, "The key ledger doesn't list this case as a printing of the decision");
+  });
+});
+
+// 3 N.J.L. (#377): the scan puts Den v. Green on page 416 (0416-01), officially 850, and page
+// 416 is officially Potter v. Potter (0009-02); 456 is three cases' official page.
+describe("a printing whose official page isn't its scan's", () => {
+  const official = (page, file) => ({
+    page, source: 'cap', reporter: 'njl', folder: '3', case_file: file, via: 'official:njl', zip: null,
+  });
+  const NJL = { 416: [official('416', '0009-02')], 850: [official('850', '0416-01')],
+    456: [official('456', '0048-02'), official('456', '0050-01'), official('456', '0051-01')] };
+  const PLACE = { '0416-01': { page: 850, seq: 1, first: true }, '0050-01': { page: 456, seq: 1, first: false } };
+  const green = capCase({ reporter: 'njl', volume: '3', page: 850, caseFile: '0416-01' }, [], { pageEntries: NJL[850] });
+  const cite = (text, page) => ({ cite: text, type: 'parallel', page });
+  const njlDeps = (extra = {}) => ({
+    parse: async (text) => ({ reporter: 'njl', volume: '3', page: Number(text.split(' ').pop()) }),
+    entriesAt: async (r, v, page) => ({ held: true, entries: (r === 'njl' && NJL[page]) || [] }),
+    placeOf: async (r, v, file) => PLACE[file] || null,
+    ...extra,
+  });
+  const other = (cites, extra = {}) => capCase({ reporter: 'a', volume: '43', page: 66, caseFile: '0066-01' }, cites, { pageEntries: [], ...extra });
+
+  test('the case shown is at its official page, and that page opens it', () => {
+    const shown = shownOf(green);
+    assert.equal(shown.page, 850);
+    assert.deepEqual(classifyEntries(NJL[850], { reporter: 'njl', volume: '3', page: 850 }, shown), { kind: 'self' });
+  });
+
+  test("its scan's page is another case's, which is listed as one", () => {
+    assert.deepEqual(classifyEntries(NJL[416], { reporter: 'njl', volume: '3', page: 416 }, shownOf(green)),
+      { kind: 'cap', targets: [{ reporter: 'njl', folder: '3', file: '0009-02', seq: 2 }], via: null });
+  });
+
+  test("the ledger's printing links to its official page", async () => {
+    const found = await findAltSources(other([]), { sources: ['cap:njl/3/0416-01', 'cap:njl/3/0050-01'] }, njlDeps());
+    assert.deepEqual(found.rows.map((r) => [r.label, r.href]), [
+      ['njl 3 850', '#njl/3/850-01'], ['njl 3 456', '#njl/3/456-01'],
+    ]);
+  });
+
+  test('a citation of a page with several names the one the ledger has, by its number there', async () => {
+    const found = await findAltSources(other([cite('3 N.J.L. 456', 456)]), { sources: ['cap:njl/3/0051-01'] }, njlDeps());
+    assert.deepEqual(found.rows.map((r) => [r.label, r.href]), [['3 N.J.L. 456', '#njl/3/456-03']]);
+  });
+
+  test("an alias's case links to its official page", async () => {
+    const pageEntries = [
+      { page: '66', source: 'cap', case_file: '0066-01' },
+      { page: '66', source: 'cap', reporter: 'njl', folder: '3', case_file: '0416-01', via: 'cl:5' },
+    ];
+    const found = await findAltSources(other([], { pageEntries }), null, njlDeps());
+    assert.deepEqual([found.rows[0].label, found.rows[0].href], ['njl 3 850', '#njl/3/850-01']);
+  });
+
+  test('several cases officially at the page: an alias there is no one case\'s', () => {
+    const cl = { page: '456', source: 'cap', reporter: 'a', folder: '43', case_file: '0066-01', via: 'cl:5' };
+    const shown = { reporter: 'njl', folder: '3', file: '0050-01', page: 456, cluster: null };
+    assert.deepEqual(pageAliases([...NJL[456], cl], shown), []);
+    assert.equal(pageAliases([...NJL[850], cl], { ...shown, file: '0416-01' }).length, 1);
+  });
+
+  test("a printing the index doesn't list, or whose index can't be read, has no link", async () => {
+    const row = { sources: ['cap:njl/3/0999-01'] };
+    const gone = await findAltSources(other([]), row, njlDeps());
+    assert.deepEqual(gone.rows.map((r) => [r.source, r.href]), [['none', null]]);
+    assert.equal(gone.incomplete, false);
+    const down = await findAltSources(other([]), row, njlDeps({ placeOf: async () => { throw new Error('offline'); } }));
+    assert.deepEqual(down.rows.map((r) => [r.source, r.href]), [['unknown', null]]);
+    assert.equal(down.incomplete, true);
   });
 });
 
