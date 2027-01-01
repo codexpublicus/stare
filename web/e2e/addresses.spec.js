@@ -98,6 +98,17 @@ test('another case leaves the address, and Back returns to it', async ({ page })
   expect(new URL(page.url()).pathname).toBe(`/k/${LYON.key}/`);
 });
 
+test("the sidebar's cited cases open from an address, not the address's own case", async ({ page, context }) => {
+  await page.goto(`/k/${LYON.key}/`);
+  const link = page.locator('.cited-case-link[href*="#"]').first();
+  const hash = (await link.getAttribute('href')).replace(/^[^#]*/, '');
+  const [tab] = await Promise.all([context.waitForEvent('page'), link.click()]);
+  await expect(tab.locator('#topbar-case')).not.toHaveText(/^\s*$/);
+  await expect(tab.locator('#topbar-case')).not.toHaveText(LYON.title);
+  expect(new URL(tab.url()).pathname).toBe('/');
+  expect(new URL(tab.url()).hash.startsWith(hash)).toBe(true);
+});
+
 test('an old hash link still opens its case at /', async ({ page }) => {
   await page.goto('/#a2d/31/647-01');
   await expect(page.locator('#topbar-case')).toHaveText(LYON.title);

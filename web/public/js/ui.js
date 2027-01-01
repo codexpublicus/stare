@@ -92,7 +92,7 @@ function citationStatusParts(caseData, detectedCitations, citationStatus, groups
     // listed or counted. Only http(s) URLs are ever linked.
     // One entry per cited case (#159), with its full citations, short forms
     // and parallel citations together.
-    const caseHref = (c) => `${window.location.pathname}#${c.slug}/${c.volume}/${c.page}${seqSuffix(c.seq)}`;
+    const caseHref = (c) => `/#${c.slug}/${c.volume}/${c.page}${seqSuffix(c.seq)}`;
     const cases = groups || groupCitations(null, detectedCitations);
     listHtml = citedListHtml(cases, caseHref);
     totalCites = cases.length;
