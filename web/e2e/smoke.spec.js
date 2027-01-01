@@ -1638,7 +1638,7 @@ test.describe('parallel citations (#160)', () => {
     await expect(page.locator('#check-cite-list .cited-also')).toHaveText(EITHER('163 A. 183', '163 Md. 481'));
     await expect(page.locator('#check-rendered a.cite-review')).toHaveCount(0);
     const reprint = page.locator('#check-rendered a.cite-link', { hasText: '163 A. 183' });
-    await page.goto(`/${await reprint.getAttribute('href')}`);
+    await page.goto(await reprint.getAttribute('href'));
     await expect(page).toHaveURL(/#md\/163\/481-01$/);
     await expect(page.locator('#topbar-case')).toHaveText('Murray v. Hurst');
   });
@@ -1659,7 +1659,7 @@ test.describe('parallel citations (#160)', () => {
     await expect(e.locator('a.cited-case-link')).toHaveAttribute('href', /#us\/421\/1002-11$/);
     // The other citation is at a page one case starts on, and says nothing of names.
     await expect(page.locator('#check-cite-list .cited-by-name')).toHaveCount(1);
-    await page.goto(`/${await link.getAttribute('href')}`);
+    await page.goto(await link.getAttribute('href'));
     await expect(page.locator('#topbar-case')).toHaveText('Daye v. Bounds');
   });
 
@@ -1682,7 +1682,7 @@ test.describe('parallel citations (#160)', () => {
     }
     const e = page.locator('#check-cite-list .cited-entry', { has: page.locator('.cited-case', { hasText: '455 U.S. 989' }) });
     await expect(e.locator('.cited-by-name')).toHaveText(note);
-    await page.goto(`/${await link.getAttribute('href')}`);
+    await page.goto(await link.getAttribute('href'));
     await expect(page.locator('#topbar-case')).toHaveText('Connecticut v. Gordon');
   });
 
@@ -1705,7 +1705,7 @@ test.describe('parallel citations (#160)', () => {
     }
     const e = page.locator('#check-cite-list .cited-entry', { has: page.locator('.cited-case', { hasText: '525 U.S. 1179' }) });
     await expect(e.locator('.cited-by-name')).toHaveText(note);
-    await page.goto(`/${await link.getAttribute('href')}`);
+    await page.goto(await link.getAttribute('href'));
     await expect(page.locator('#topbar-case')).toHaveText('Shabazz v. Connecticut');
   });
 
@@ -1720,7 +1720,7 @@ test.describe('parallel citations (#160)', () => {
     await expect(reprint).toHaveAttribute('data-cite-group', await e.getAttribute('data-cite-group'));
     const href = await reprint.getAttribute('href');
     await page.goto('/');
-    await page.goto(`/${href}`);
+    await page.goto(href);
     await expect(page).toHaveURL(/#neb\/128\/783-01$/);
     await expect(page.locator('#topbar-case')).toHaveText(/Pettegrew/);
   });
@@ -1813,7 +1813,7 @@ test.describe('from a cited case to where the text cites it (#159)', () => {
     await expect(reprint).toHaveAttribute('data-cite-group', await e.getAttribute('data-cite-group'));
     const href = await reprint.getAttribute('href');
     await page.goto('/');
-    await page.goto(`/${href}`);
+    await page.goto(href);
     await expect(page).toHaveURL(/#conn\/261\/941-02$/);
     await expect(page.locator('#topbar-case')).toHaveText('Segreto v. City of Bristol');
   });
