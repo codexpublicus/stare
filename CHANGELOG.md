@@ -2,6 +2,12 @@
 
 Site releases of stare.pub. Each release is tagged `vYYYY.MM.DD.N` and deployed to production when its release PR merges.
 
+## v2027.01.01.2 - 2027-01-01
+
+### Fixes
+
+- web: open the case a permanent link names, at its official page
+
 ## v2027.01.01.1 - 2027-01-01
 
 ### Fixes
