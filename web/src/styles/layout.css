@@ -58,6 +58,7 @@
 .site-menu nav a:focus-visible { outline-offset: -3px; }
 @media (max-width: 1000px) {
   .topbar-nav-links { display: none; }
+  .topbar { padding-block: 6px; }
   .site-menu { display: block; }
 }
 

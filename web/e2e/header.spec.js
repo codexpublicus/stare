@@ -6,7 +6,7 @@ const LINKS = [['Check', '/check'], ['Search', '/search/'], ['Run a copy', '/sel
 const PAGES = [['/', null], ['/check', 'Check'], ['/search/', 'Search'], ['/self-host/', 'Run a copy'], ['/about', 'About'], ['/data', null], ['/updates', null]];
 const CASE = '/#a2d/142/148-01';
 const TITLE = 'Renaire Corp. v. Vaughn';
-const LONG = '/#ill-app-3d/138/1012-01';
+const LONG = '/#ill-app-3d/138/1013-01';
 
 const nav = (page) => page.getByRole('navigation', { name: 'Site' });
 const toggle = (page) => page.getByRole('button', { name: 'Toggle dark mode' });
@@ -99,7 +99,7 @@ for (const width of [1000, 768, 390, 360]) {
   test(`a case's top bar has the menu at ${width} px, on one line`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await openCase(page, LONG);
-    await expect(page.locator('#topbar-cite')).toHaveText('138 Ill. App. 3d 1012');
+    await expect(page.locator('#topbar-cite')).toHaveText('138 Ill. App. 3d 1013');
     const bar = page.locator('#topbar');
     expect((await bar.boundingBox()).height).toBe(40);
     expect(await bar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
