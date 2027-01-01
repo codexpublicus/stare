@@ -46,14 +46,23 @@ async function stripSpans(page) {
 }
 
 test('a case whose line has a span opens with one Range request for its JSON', async ({ page }) => {
+  // Hold every request for the zip after the first, so the text has only that one to show
+  // from. The page markers' requests start as soon as it shows, too soon to count before them.
+  let release;
+  const textShown = new Promise((resolve) => { release = resolve; });
+  let asked = 0;
+  await page.route(ZIP_URL, async (route) => {
+    asked += 1;
+    if (asked > 1) await textShown;
+    await route.continue();
+  });
   await page.goto(CASE);
   await expect(page.locator('#topbar-case')).toHaveText(TITLE);
   await expect(page.locator(READER_TEXT).first()).not.toBeEmpty();
-  // By the time the text shows, the only request for the zip is the span's.
-  const atText = page.zipRequests();
-  expect(atText.length).toBe(1);
-  expect(atText[0]).toMatchObject({ method: 'GET', status: 206 });
-  expect(atText[0].range).toMatch(EXPLICIT);
+  const [first] = page.zipRequests();
+  expect(first).toMatchObject({ method: 'GET', status: 206 });
+  expect(first.range).toMatch(EXPLICIT);
+  release();
 
   // Then the case's page markers, by range: the zip's directory and the HTML's entry.
   await expect(page.locator('#reader .page-marker').first()).toBeAttached();
