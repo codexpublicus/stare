@@ -1,0 +1,6 @@
+---
+// The theme button, in every header. Its glyph is CSS, from <html data-theme> (layout.css), so
+// it is right at the first paint and two of them on a page can't disagree. ThemeScript.astro
+// makes it work, and shows it: without scripts it would do nothing, so it stays hidden.
+---
+<button type="button" class="theme-toggle" data-theme-toggle title="Toggle dark mode" aria-label="Toggle dark mode" hidden></button>

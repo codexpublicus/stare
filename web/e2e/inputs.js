@@ -54,6 +54,8 @@ export const SHARED = [
   'web/public/js/dataversion.js',
   'web/public/js/sources.js',
   'web/public/js/pdfjs-path.js',
+  // CAP's volumes without scans, which src/lib/readme-figures.js counts
+  'web/public/js/scans.js',
   'web/public/js/searchclient-path.js',
 ];
 
@@ -99,6 +101,8 @@ const PAGES = [
   'web/src/pages/robots.txt.js',
   'web/src/pages/schemas/**',
   'web/src/styles/data.css',
+  'web/src/styles/about.css',
+  'web/src/assets/about/**',
   ...DATA_ONLY_JS,
   'web/public/llms.txt',
   'web/public/openapi.json',
@@ -145,6 +149,7 @@ export const SPECS = {
   'web/e2e/caseload.spec.js': group(READER),
   'web/e2e/caseswitch.spec.js': group(READER),
   'web/e2e/failures.spec.js': group(READER),
+  'web/e2e/header.spec.js': group(READER, CHECK, PAGES, SEARCH),
   'web/e2e/onebox.spec.js': group(READER, SEARCH),
   'web/e2e/resilience.spec.js': group(READER, CHECK, PAGES),
   'web/e2e/search.spec.js': group(READER, SEARCH),

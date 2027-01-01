@@ -1,0 +1,25 @@
+---
+// The header every page shares (#379): the mark, the site's links and the theme button. The
+// front page's has no mark, since its hero is one. A case's top bar (index.astro) has the
+// same links beside its citation. A page using this has <main id="main" tabindex="-1">.
+import Brand from './Brand.astro';
+import SiteNav from './SiteNav.astro';
+import ThemeButton from './ThemeButton.astro';
+import ThemeScript from './ThemeScript.astro';
+
+interface Props {
+	/** This page's own link, as SiteNav.astro writes it. */
+	here?: string;
+	/** The front page: no mark, no rule, and the skip link goes to the search box. */
+	home?: boolean;
+}
+
+const { here, home = false } = Astro.props;
+---
+<header class:list={['page-topbar', { 'page-topbar--home': home }]}>
+	<a class="skip-link" href={home ? '#landing-input' : '#main'}>{home ? 'Skip to the search box' : 'Skip to the content'}</a>
+	{!home && <a href="/" class="topbar-brand"><Brand /></a>}
+	<nav class="site-nav" aria-label="Site"><SiteNav here={here} /></nav>
+	<ThemeButton />
+</header>
+{!home && <ThemeScript />}

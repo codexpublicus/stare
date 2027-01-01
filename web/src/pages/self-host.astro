@@ -1,7 +1,8 @@
 ---
 import SiteFooter from '../components/SiteFooter.astro';
-import Brand from '../components/Brand.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import SiteHead from '../components/SiteHead.astro';
+import { LARGER_TIERS, copySize, onlyTier1, release } from '../lib/release.js';
 import '../styles/theme.css';
 import '../styles/layout.css';
 
@@ -11,6 +12,13 @@ import '../styles/layout.css';
 const RELEASE_KEY_ID = '6882DE6FA53FD7D1';
 const RELEASE_KEY = 'RWTR1z+lb96CaCdVkipBJO+O6KJyVIZkYQz2syiFItetSW+S74fWeKrF';
 const KIT = 'https://github.com/codexpublicus/stare/blob/main/mirror-kit/README.md';
+
+// What each larger tier adds; src/lib/release.js has its disk and whether it's published.
+const TIER_TEXT = {
+	2: 'Case text from CAP and CourtListener, and full-text search',
+	3: "The archival page PDFs, of CAP's scanned volumes",
+	4: "CAP's raw archive, with the color scans",
+};
 
 const download = [
 	'mkdir -p /srv/stare && cd /srv/stare',
@@ -50,29 +58,11 @@ const serve = ['tar -xf stare-tier1-$release.tar -C /srv/stare', 'cd /srv/stare/
 		</script>
 	</head>
 	<body>
-		<header class="page-topbar"><a href="/"><Brand /></a><button class="page-theme-toggle" id="page-theme-btn" title="Toggle dark mode">&#9790;</button></header>
+		<SiteHeader here="/self-host/" />
 		<div class="page">
-			<main>
+			<main id="main" tabindex="-1">
 			<h1>Run your own copy</h1>
-			<p>stare.pub is static files, and the reader runs in each visitor's browser, so a copy of it is a directory and a web server that hands out files. Copies are published as signed releases on data.stare.pub. A copy reads its index and data from its own disk and never fetches them from stare.pub, so it keeps working if stare.pub goes away. A Raspberry Pi with a USB SSD is plenty.</p>
-			<p><a href="https://mirror.stare.pub/">mirror.stare.pub</a> is an example: a tier 1 copy of the current release, with the "A mirror of stare.pub" line every copy shows at the top of the page.</p>
-
-			<h2 id="tiers">What a copy holds</h2>
-			<div class="page-table-wrap" tabindex="0" role="region" aria-label="Tiers of a copy">
-				<table class="page-table">
-					<thead>
-						<tr><th scope="col">Tier</th><th scope="col">What it adds</th><th scope="col">Disk</th><th scope="col">Published</th></tr>
-					</thead>
-					<tbody>
-						<tr><td>1</td><td>The site, the citation index, the key ledger and the PDF list: citation lookup, the brief checker, and the <code>/k/</code> and <code>/c/</code> addresses</td><td>about 0.5 GB, one tar</td><td>Yes</td></tr>
-						<tr><td>2</td><td>Case text from CAP and CourtListener, and full-text search</td><td>a 128 GB SSD</td><td>Not yet</td></tr>
-						<tr><td>3</td><td>The archival page PDFs</td><td>a 2 TB SSD</td><td>Not yet</td></tr>
-						<tr><td>4</td><td>CAP's raw archive, with the color scans</td><td>about 12 TB</td><td>Not yet</td></tr>
-					</tbody>
-				</table>
-			</div>
-			<p>Tier 1 is the one published today. On a tier 1 copy a citation resolves to its case, and where the copy doesn't have something, such as the case text or the page scans, the reader says so in place and links to the same page on stare.pub.</p>
-
+			<p>The site and its citation index are one signed file of <strong data-release={release.release}>{copySize}</strong>. Download it, check it, unpack it, and serve it with any static web server; a Raspberry Pi with a USB SSD is plenty. The newest release is {release.release}, made on {release.date} with data from {release.data_date}.</p>
 			<h2 id="download">Download and verify</h2>
 			<p>You need <code>curl</code>, <code>jq</code>, <code>minisign</code> and <code>sha256sum</code> (on Debian or Raspberry Pi OS, <code>apt install curl jq minisign</code>). <a href="https://data.stare.pub/releases/latest.json">data.stare.pub/releases/latest.json</a> names the newest release, and each release's files are under <code>releases/&lt;release&gt;/</code>. These commands check the signatures on both files with stare.pub's release key, then check the tar against the SHA-256 that the signed <code>release.json</code> gives for it:</p>
 			<pre tabindex="0" role="region" aria-label="Download and verify commands"><code>{download}</code></pre>
@@ -87,23 +77,28 @@ const serve = ['tar -xf stare-tier1-$release.tar -C /srv/stare', 'cd /srv/stare/
 			<p>To upgrade, run the same steps when <code>latest.json</code> names a newer release and extract the new tar over the root; the server needs no restart. Nothing updates a copy automatically.</p>
 			<p>If you run a copy others can reach, write to <a href="mailto:info@codexpublicus.org">info@codexpublicus.org</a>.</p>
 
+			<h2 id="how">What a copy is</h2>
+			<p>stare.pub is static files, and the reader runs in each visitor's browser, so a copy of it is a directory and a web server that hands out files. Copies are published as signed releases on data.stare.pub. A copy reads its index and data from its own disk and never fetches them from stare.pub, so it keeps working if stare.pub goes away.</p>
+			<p><a href="https://mirror.stare.pub/">mirror.stare.pub</a> is an example: a tier 1 copy, with the "A mirror of stare.pub" line every copy shows at the top of the page.</p>
+
+			<h2 id="tiers">What a copy holds</h2>
+			<div class="page-table-wrap" tabindex="0" role="region" aria-label="Tiers of a copy">
+				<table class="page-table">
+					<thead>
+						<tr><th scope="col">Tier</th><th scope="col">What it adds</th><th scope="col">Disk</th><th scope="col">Published</th></tr>
+					</thead>
+					<tbody>
+						<tr><td>1</td><td>The site, the citation index, the key ledger and the PDF list: citation lookup, the brief checker, and the <code>/k/</code> and <code>/c/</code> addresses</td><td>{copySize}, one tar</td><td>Yes</td></tr>
+						{LARGER_TIERS.map((t) => <tr><td>{t.tier}</td><td>{TIER_TEXT[t.tier]}</td><td>{t.disk}</td><td>{t.published ? 'Yes' : 'Not yet'}</td></tr>)}
+					</tbody>
+				</table>
+			</div>
+			<p>{onlyTier1 && 'Tier 1 is the one published today. '}On a tier 1 copy a citation resolves to its case, and where the copy doesn't have something, such as the case text or the page scans, the reader says so in place and links to the same page on stare.pub.</p>
+
 			<a href="/" class="back-link">&larr; Back to stare.pub</a>
 			</main>
 
 			<SiteFooter />
 		</div>
-	<script is:inline>
-			(function() {
-				var btn = document.getElementById('page-theme-btn');
-				if (!btn) return;
-				try { if (localStorage.getItem('stare-theme') === 'dark' || (!localStorage.getItem('stare-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) btn.textContent = '☀'; } catch(e) {}
-				btn.addEventListener('click', function(e) {
-					e.preventDefault();
-					var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-					if (isDark) { document.documentElement.removeAttribute('data-theme'); btn.textContent = '☾'; try { localStorage.setItem('stare-theme', 'light'); } catch(e) {} }
-					else { document.documentElement.setAttribute('data-theme', 'dark'); btn.textContent = '☀'; try { localStorage.setItem('stare-theme', 'dark'); } catch(e) {} }
-				});
-			})();
-		</script>
 	</body>
 </html>

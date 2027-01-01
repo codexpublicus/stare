@@ -1,0 +1,17 @@
+---
+// The site's links, the same on every page (#379): in SiteHeader.astro's bar, and in the
+// case view's top bar (index.astro) as a row and, where that bar has no room, a menu.
+interface Props {
+	/** The page these are on, which gets aria-current. */
+	here?: string;
+}
+
+const { here } = Astro.props;
+const LINKS = [
+	['/check', 'Check'],
+	['/search/', 'Search'],
+	['/self-host/', 'Run a copy'],
+	['/about', 'About'],
+];
+---
+{LINKS.map(([href, text]) => <a href={href} aria-current={href === here ? 'page' : undefined}>{text}</a>)}

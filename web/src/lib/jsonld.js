@@ -22,7 +22,7 @@ export function webSite() {
     name: 'stare.pub',
     url: `${SITE}/`,
     description:
-      'Resolves U.S. case law citations to the full text of the case and the original scanned pages, from static files.',
+      'Resolves U.S. case law citations to the full text of the case, and to the original scanned pages for cases from the Caselaw Access Project, from static files.',
     inLanguage: 'en-US',
     publisher,
     subjectOf: [

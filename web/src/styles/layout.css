@@ -28,12 +28,38 @@
 .topbar-edit:hover { color: var(--topbar-text); border-color: var(--topbar-muted); }
 /* The page's arrows and theme switch keep to the right whatever the citation's width,
    which on a phone (no case name to fill the bar) arrives with the case (#260). */
-#prev-btn { margin-left: auto; }
+@media (max-width: 1000px) { #prev-btn { margin-left: auto; } }
 .topbar-nav { color: var(--topbar-muted); font-size: 12px; cursor: pointer; background: none; border: 1px solid var(--topbar-edit-border); border-radius: 3px; padding: 2px 6px; line-height: 1; transition: all 0.15s; }
 .topbar-nav:hover:not(:disabled) { color: var(--topbar-text); border-color: var(--topbar-muted); }
 .topbar-nav:disabled { opacity: 0.3; cursor: default; }
-.theme-toggle { color: var(--topbar-muted); font-size: 18px; cursor: pointer; background: none; border: none; padding: 2px 6px; line-height: 1; transition: color 0.15s; }
+/* The theme button (ThemeButton.astro), in every header. Its glyph follows <html data-theme>.
+   Until its script runs it is hidden but keeps its room, so showing it moves nothing. */
+.theme-toggle { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 32px; min-height: 24px; color: var(--topbar-muted); font-size: 18px; cursor: pointer; background: none; border: none; padding: 0; line-height: 1; transition: color 0.15s; }
+.theme-toggle::before { content: '\263E'; }
+[data-theme="dark"] .theme-toggle::before { content: '\2600'; }
+.theme-toggle[hidden] { visibility: hidden; }
 .theme-toggle:hover { color: var(--topbar-text); }
+
+/* The site's links (SiteNav.astro): a row in a page's header and in the case view's bar, which
+   has room for it from 1001 px; narrower, that bar has the menu instead. */
+.site-nav { display: flex; align-items: center; gap: 22px; font-family: var(--font-text); font-size: 15px; }
+.site-nav a { display: inline-flex; align-items: center; color: var(--topbar-muted); text-decoration: none; white-space: nowrap; border-radius: 3px; }
+.site-nav a:hover { color: var(--link); text-decoration: underline; }
+.site-nav a[aria-current] { color: var(--topbar-text); font-weight: 700; }
+.topbar-nav-links { gap: 18px; margin: 0 6px 0 auto; }
+.topbar-nav-links a { min-height: 24px; }
+.site-menu { display: none; position: relative; flex: none; font-family: var(--font-text); font-size: 15px; }
+.site-menu summary { display: flex; align-items: center; min-height: 28px; padding: 0 9px; border: 1px solid var(--topbar-edit-border); border-radius: 6px; color: var(--topbar-text); cursor: pointer; list-style: none; line-height: 1; }
+.site-menu summary::-webkit-details-marker { display: none; }
+.site-menu nav { position: absolute; right: 0; top: calc(100% + 9px); z-index: 30; width: 190px; overflow: hidden; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+.site-menu nav a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; color: var(--text); text-decoration: none; }
+.site-menu nav a + a { border-top: 1px solid var(--border); }
+.site-menu nav a:hover { background: var(--bg-alt); }
+.site-menu nav a:focus-visible { outline-offset: -3px; }
+@media (max-width: 1000px) {
+  .topbar-nav-links { display: none; }
+  .site-menu { display: block; }
+}
 
 /* stare.pub's mark (Brand.astro): the § tablet at the wordmark's cap height. The tablet's
    parts take the theme's ink and glyph colours. */
@@ -49,7 +75,7 @@
 .brand-name { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 /* On a phone the bars show the tablet alone, which leaves the top bar its citation. */
 @media (max-width: 600px) { .brand--bar .brand-word { display: none; } }
-:is(.topbar-brand, .page-topbar a):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+:is(.topbar-brand, .site-nav a):focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
 /* The case view is exactly the window: the top bar, then the reader and sidebar in what's
    left, whatever the bar's height. 100dvh where the browser has it, so a phone's address
@@ -95,21 +121,14 @@
 .view-tab:hover { color: var(--text); }
 .view-tab.active { color: var(--tab-active-text); font-weight: 600; border-bottom-color: var(--tab-active-border); background: var(--bg); }
 
-.landing { display: flex; flex-direction: column; align-items: center; padding: 10vh 1rem 4rem; min-height: 100vh; position: relative; font-family: var(--font-text); }
+.landing { display: flex; flex-direction: column; align-items: center; padding: 0 1rem 4rem; min-height: 100vh; position: relative; font-family: var(--font-text); }
 /* The landing's main landmark lays its content out as .landing did before it was there. */
-.landing-main { display: flex; flex-direction: column; align-items: center; width: 100%; }
-.landing-theme-toggle {
-  position: absolute; top: 16px; right: 16px;
-  background: none; border: none; font-size: 20px;
-  color: var(--text-tertiary); cursor: pointer; padding: 4px;
-  transition: color 0.15s;
-}
-.landing-theme-toggle:hover { color: var(--text); }
+.landing-main { display: flex; flex-direction: column; align-items: center; width: 100%; padding-top: 40px; }
 
 .landing-hero { text-align: center; margin-bottom: 2rem; }
 .landing-brand { display: flex; justify-content: center; margin-bottom: 1rem; font-size: 1rem; font-weight: 400; --brand-cap: 40px; }
 .landing-tagline { font-size: 1.15rem; color: var(--text-secondary); margin-bottom: 0.5rem; }
-.landing-desc { font-size: 0.9rem; color: var(--text-tertiary); line-height: 1.6; max-width: 440px; margin: 0 auto; }
+.landing-desc { font-size: 0.9rem; color: var(--text-tertiary); line-height: 1.6; max-width: 480px; margin: 0 auto; }
 .landing-input-hint { font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.12em; }
 .landing-form { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; }
 .landing-form input { padding: 12px 16px; border: 2px solid var(--border); border-radius: 8px; font-size: 16px; font-family: var(--font-mono); background: var(--bg); color: var(--text); width: 280px; }
@@ -123,17 +142,13 @@
 .landing-example { color: var(--cite); text-decoration: none; margin: 0 0.35rem; font-family: var(--font-mono); font-size: 0.8rem; }
 .landing-example:hover { text-decoration: underline; }
 
-.landing-features { display: flex; gap: 1.5rem; margin-top: 2.5rem; max-width: 580px; width: 100%; justify-content: center; }
-.landing-feature { display: flex; gap: 0.5rem; align-items: center; }
-.landing-feature-icon { font-size: 1.25rem; line-height: 1; flex-shrink: 0; }
-.landing-feature-text { font-size: 0.8rem; line-height: 1.3; }
-.landing-feature-text strong { color: var(--text); }
-.landing-feature-text span { color: var(--text-secondary); display: block; }
-@media (max-width: 640px) { .landing-features { flex-direction: column; align-items: center; } }
+/* The collection's size and years, read from the index the site was built for. */
+.landing-count { margin-top: 1.1rem; font-size: 1rem; text-align: center; text-wrap: balance; color: var(--text-secondary); font-variant-numeric: lining-nums; }
+.landing-count strong { color: var(--text); }
 
-.landing-tools { display: flex; gap: 1rem; margin-top: 2.5rem; max-width: 580px; width: 100%; flex-wrap: wrap; }
+.landing-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 2rem; max-width: 960px; width: 100%; }
 .landing-tool {
-  flex: 1; min-width: 250px;
+  min-width: 0;
   display: flex; gap: 0.75rem; align-items: flex-start;
   padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: 8px;
   text-decoration: none; color: var(--text);
@@ -149,15 +164,27 @@
 .landing-tool-text .landing-tool-links { display: block; margin-top: 0.4rem; color: var(--text-secondary); }
 .landing-tool-links a { color: var(--link); }
 
-.landing-links { margin-top: 2rem; font-size: 0.85rem; }
-.landing-link-sep { margin: 0 0.5rem; color: var(--text-tertiary); }
+/* "Run your own copy" (OwnCopy.astro), on the front page and /about. */
+.own-panel { width: 100%; max-width: 960px; margin-top: 1.25rem; padding: 1.25rem 1.5rem 1.5rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-alt); font-family: var(--font-text); }
+.own-top { display: flex; align-items: center; gap: 1.25rem; }
+.own-top :is(h2, h3) { margin: 0; font-size: 1.2rem; font-weight: 700; line-height: 1.25; }
+.own-panel .own-top p { max-width: 34rem; font-size: 0.875rem; color: var(--text-secondary); line-height: 1.45; }
+.own-size { margin-left: auto; font-size: 2rem; line-height: 1; color: var(--text); font-variant-numeric: lining-nums; letter-spacing: -0.01em; white-space: nowrap; }
+.own-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: 8px; background: var(--button-bg); color: var(--button-text); text-decoration: none; font-size: 15px; white-space: nowrap; transition: opacity 0.15s; }
+.own-btn:hover { opacity: 0.85; }
+.own-steps { list-style: none; display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 6px; margin-top: 1.1rem; }
+.own-panel .own-steps li { min-width: 0; font-size: 0.8125rem; line-height: 1.35; color: var(--text-secondary); }
+.own-steps li::before { content: ''; display: block; height: 14px; margin-bottom: 0.5rem; border: 1px dashed var(--text-tertiary); border-radius: 3px; }
+.own-steps li.now::before { background: var(--link); border: 1px solid var(--link); }
+.own-steps b { display: block; color: var(--text); }
+
 /* SiteFooter.astro: the Codex Publicus footer (src/vendor/cp-footer/footer.css), under the
    landing's column or a page's. footer.css reads the theme from prefers-color-scheme and
    data-theme="dark"/"light"; stare.pub's switch removes data-theme for light, so its colours
    are pointed at stare.pub's own tokens instead, which follow the switch and the system alike. */
-/* The footer spans its column: the landing's 580 px, or the page's measure. */
+/* The footer spans its column: the landing's 960 px, or the page's measure. */
 .site-footer { width: 100%; }
-.site-footer--landing { max-width: 580px; margin-top: 3rem; }
+.site-footer--landing { max-width: 960px; margin-top: 3rem; }
 .site-footer .cp-footer { margin-top: 0; padding: 0; }
 .site-footer--page .cp-footer { margin-top: 3rem; }
 .site-footer .cp-footer-inner { max-width: none; padding-bottom: 0; }
@@ -181,9 +208,10 @@ html:root .site-footer .cp-footer {
    and data date, at the top of each page and in the footer line. Never on stare.pub. */
 .mirror-banner { margin: 0; padding: 4px 16px; font-family: var(--font-ui); font-size: 13px; line-height: 1.4; color: var(--text-secondary); background: var(--bg-alt); border-bottom: 1px solid var(--border); flex: none; }
 .mirror-banner a { color: var(--link); }
-.landing > .mirror-banner { position: absolute; top: 0; left: 0; right: 0; padding-right: 64px; }
-.landing-link { color: var(--text-secondary); text-decoration: none; transition: color 0.15s; }
-.landing-link:hover { color: var(--link); }
+/* On the front page, in the gap under the header, where it moves nothing; on a phone, where it
+   can take two lines, above the header. */
+@media (min-width: 601px) { .landing > .mirror-banner { position: absolute; top: 48px; left: 0; right: 0; border-top: 1px solid var(--border); } }
+@media (max-width: 600px) { .landing > .mirror-banner { align-self: stretch; margin: 0 -1rem; } }
 
 /* Shared page layout for About, Check, etc. */
 .page { max-width: 680px; margin: 0 auto; padding: 3rem 1.5rem 4rem; font-family: var(--font-text); }
@@ -204,7 +232,7 @@ html:root .site-footer .cp-footer {
 .page-table th { text-align: left; font-weight: 600; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border); }
 .page-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--border-light); vertical-align: top; }
 
-/* /about "What's new", rendered from CHANGELOG.md at build time. */
+/* /updates, rendered from CHANGELOG.md at build time. */
 .whats-new-release { margin-top: 1.25rem; }
 .whats-new-release h3 { margin-top: 0; }
 .whats-new-date { color: var(--text-tertiary); font-weight: 400; }
@@ -212,11 +240,20 @@ html:root .site-footer .cp-footer {
 .page .whats-new-release ul { margin-top: 0.25rem; font-size: 0.9rem; }
 .back-link, .page .back-link { display: inline-block; margin-top: 2rem; font-size: 0.9rem; color: var(--text-secondary); text-decoration: none; }
 .back-link:hover, .page .back-link:hover { color: var(--link); }
-.page-topbar { background: var(--topbar-bg); color: var(--topbar-text); padding: 8px 16px; font-size: 14px; box-shadow: 0 1px 0 var(--border); }
-.page-topbar { display: flex; align-items: center; justify-content: space-between; }
-.page-topbar a, .page-topbar a:visited { display: inline-flex; color: var(--topbar-text); text-decoration: none; border-radius: 3px; }
-.page-theme-toggle { background: none; border: none; font-size: 18px; color: var(--topbar-muted); cursor: pointer; padding: 2px 6px; transition: color 0.15s; }
-.page-theme-toggle:hover { color: var(--topbar-text); }
+/* Every page's header (SiteHeader.astro). */
+.page-topbar { position: relative; display: flex; align-items: center; gap: 18px; min-height: 48px; padding: 0 16px; background: var(--topbar-bg); color: var(--topbar-text); box-shadow: 0 1px 0 var(--border); }
+.page-topbar .site-nav { margin-left: auto; }
+.page-topbar .site-nav a { min-height: 44px; }
+.page-topbar .theme-toggle { min-height: 44px; }
+.page-topbar--home { width: 100%; padding: 0; box-shadow: none; }
+@media (max-width: 600px) {
+  .page-topbar { gap: 10px; padding: 0 12px; }
+  .page-topbar--home { padding: 0; }
+  .page-topbar .site-nav { flex: 1; gap: 0; justify-content: space-between; margin-left: 6px; }
+  .page-topbar--home .site-nav { margin-left: 0; }
+}
+/* Focused by the skip link, not a control. */
+main[tabindex="-1"]:focus-visible { outline: none; }
 .topbar-brand, .topbar-brand:visited { color: var(--topbar-text); text-decoration: none; }
 
 .hidden { display: none !important; }
@@ -291,13 +328,26 @@ html[data-route="case"] #status-bar:empty::before { content: 'Loading...'; }
   .topbar-case { display: none; }
   .topbar-cite-input { flex: 1 1 auto; width: auto; min-width: 0; }
   .topbar { font-size: 13px; padding: 6px 12px; gap: 8px; }
+  /* A long citation is cut short rather than wrapping the bar to a second line; the case's
+     title under it gives it whole. While the editor is open, the menu makes way for it. */
+  .topbar-cite { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar.editing .site-menu { display: none; }
   .topbar-nav { font-size: 10px; padding: 2px 4px; }
-  .landing { padding: 6vh 1rem 3rem; }
+  .landing { padding-bottom: 3rem; }
+  .landing-main { padding-top: 24px; }
   .landing-brand { --brand-cap: 30px; }
   .landing-form { flex-direction: column; align-items: stretch; width: 100%; max-width: 320px; }
   .landing-form input { width: 100%; }
-  .landing-tools { flex-direction: column; }
-  .landing-tool { min-width: 0; }
+  .landing-tools { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  /* The panel's heading and size on one line, then the text, the button and the list. */
+  .own-panel { padding: 1rem; }
+  .own-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; }
+  .own-text { display: contents; }
+  .own-top p { order: 1; grid-column: 1 / -1; }
+  .own-top .own-btn { order: 2; grid-column: 1 / -1; }
+  .own-steps { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
+  .own-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 0.6rem; }
+  .own-steps li::before { grid-row: 1 / 3; width: 22px; height: 22px; margin: 2px 0 0; }
   .page-viewer-toolbar { gap: 6px 10px; padding: 6px 8px; }
   .page-viewer-btn { padding: 4px 8px; }
   .page-viewer-image { padding: 8px; }

@@ -9,6 +9,8 @@ import { test as base, expect } from '@playwright/test';
 
 import { figures } from '../src/lib/collection-figures.js';
 import { readCollection } from '../src/lib/collection-read.js';
+import { readRelease } from '../src/lib/release-read.js';
+import { formatBytes } from '../src/lib/release.js';
 import { isAllowed, parseLlmsTxt, parseRobots } from '../src/lib/crawlfiles.js';
 import { PATCH_MARKER } from '../src/lib/pdfjs-vendor.js';
 import { PDFJS_BASE } from '../public/js/pdfjs-path.js';
@@ -80,9 +82,20 @@ test('/ returns 200 with the title and security headers', async ({ page }) => {
 });
 
 test('/ gives the collection figures of the index build it names', async ({ page }) => {
-  const { decisionsLabel, yearSpan, sources } = figures(await deployedCollection(page));
+  const { decisionsLabel, yearSpan } = figures(await deployedCollection(page));
   await expect(page.locator('#collection-cases')).toHaveText(decisionsLabel);
-  await expect(page.locator('#collection-cases + span')).toContainText(`${yearSpan}, from ${sources}`);
+  await expect(page.locator('.landing-count')).toHaveText(`${decisionsLabel}, ${yearSpan}. No account.`);
+});
+
+// The copy's size on the front page, /about and /self-host/ is the one in the signed release
+// each names (#379): the build reads it from data.stare.pub/releases/ (release-read.js).
+test('the pages give the download size of the release they name', async ({ page }) => {
+  for (const path of ['/', '/about', '/self-host/']) {
+    await page.goto(path);
+    const size = page.locator('[data-release]').first();
+    const release = await readRelease({ version: await size.getAttribute('data-release') });
+    await expect(size, path).toHaveText(formatBytes(release.tier1_bytes));
+  }
 });
 
 test('the WASM is served as application/wasm, compressed', async ({ request }) => {
@@ -317,7 +330,7 @@ base('a case hash whose WASM fails to load keeps the reader, with Retry, and ope
 
 test('going back from a case to the bare URL shows the landing', async ({ page }) => {
   await page.goto('/');
-  await page.click('.landing-example >> nth=0');
+  await page.getByRole('link', { name: '31 A.2d 647' }).click();
   await expect(page.locator('#topbar-case')).toHaveText("D'Elia & Marks Co. v. Lyon");
   await page.goBack();
   await expect(page.locator('#landing')).toBeVisible();
@@ -2084,12 +2097,12 @@ test.describe('CourtListener credited as a source (#206)', () => {
     const collection = await deployedCollection(page);
     const courtListener = collection.courtlistener;
     await page.goto('/about');
-    const main = page.locator('.page');
+    const main = page.locator('#main');
     await expect(main.locator('a[href="https://www.courtlistener.com/"]').first()).toBeVisible();
     await expect(main.locator('a[href="https://www.courtlistener.com/help/api/bulk-data/"]').first()).toBeVisible();
     await expect(main.locator(`a[href="${PDM}"]`).first()).toBeVisible();
-    await expect(main).toContainText(`CourtListener's export of ${courtListener.export}`);
-    await expect(main).toContainText('static data you can host yourself');
+    await expect(main).toContainText(`${courtListener.records.toLocaleString('en-US')} records of cases CAP doesn't hold, from its bulk data of ${courtListener.export}, text only`);
+    await expect(main).toContainText(`${collection.cap.cases.toLocaleString('en-US')} CAP cases`);
     await expect(main).toContainText(`stare.pub holds ${figures(collection).coverage}.`);
   });
 

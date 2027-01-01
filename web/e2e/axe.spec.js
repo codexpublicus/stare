@@ -121,6 +121,11 @@ for (const theme of ['light', 'dark']) {
 // The case at phone width (D214): the case details bar, and the sheet it opens.
 const PHONE_PAGES = {
   'case at phone width, bar': openCase,
+  'case at phone width, menu open': async (page) => {
+    await openCase(page);
+    await page.click('#site-menu summary');
+    await expect(page.getByRole('navigation', { name: 'Site' })).toBeVisible();
+  },
   'case at phone width, sheet open': async (page) => {
     await openCase(page);
     await page.click('#sheet-bar');

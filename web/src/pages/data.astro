@@ -7,7 +7,7 @@ import { BOOT_TIMEOUT_MS, bootGuardScript } from '../lib/bootguard.js';
 import '../styles/theme.css';
 import '../styles/layout.css';
 import '../styles/data.css';
-import Brand from '../components/Brand.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import SiteHead from '../components/SiteHead.astro';
 ---
 
@@ -36,9 +36,9 @@ import SiteHead from '../components/SiteHead.astro';
 		<script is:inline set:html={bootGuardScript({ targets: ['data-root'], what: 'This page\u2019s charts', timeout: BOOT_TIMEOUT_MS })}></script>
 	</head>
 	<body>
-		<header class="page-topbar"><a href="/"><Brand /></a><button class="page-theme-toggle" id="page-theme-btn" title="Toggle dark mode">&#9790;</button></header>
+		<SiteHeader />
 		<div class="page page--data">
-			<main>
+			<main id="main" tabindex="-1">
 			<h1>Index data</h1>
 			<p>Each time the citation index is rebuilt, the build writes a report: how many cases and volumes it indexed, how many index entries it wrote for them, and every volume that failed or was let through with a known reason. This page charts every published report, from <a href="https://idx.stare.pub/reports/index.json">idx.stare.pub/reports/index.json</a>, and lists the live build&rsquo;s numbers by reporter.</p>
 			<div id="data-root" class="data-root" aria-live="polite">
@@ -71,19 +71,6 @@ import SiteHead from '../components/SiteHead.astro';
 			import { mountDataPage } from '/js/datapage.js';
 			globalThis.stareBoot?.ready();
 			mountDataPage(document.getElementById('data-root'));
-		</script>
-	<script is:inline>
-			(function() {
-				var btn = document.getElementById('page-theme-btn');
-				if (!btn) return;
-				try { if (localStorage.getItem('stare-theme') === 'dark' || (!localStorage.getItem('stare-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) btn.textContent = '\u2600'; } catch(e) {}
-				btn.addEventListener('click', function(e) {
-					e.preventDefault();
-					var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-					if (isDark) { document.documentElement.removeAttribute('data-theme'); btn.textContent = '\u263E'; try { localStorage.setItem('stare-theme', 'light'); } catch(e) {} }
-					else { document.documentElement.setAttribute('data-theme', 'dark'); btn.textContent = '\u2600'; try { localStorage.setItem('stare-theme', 'dark'); } catch(e) {} }
-				});
-			})();
 		</script>
 	</body>
 </html>

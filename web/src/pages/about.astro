@@ -1,14 +1,26 @@
 ---
+import OwnCopy from '../components/OwnCopy.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import SiteHead from '../components/SiteHead.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import { parseChangelog } from '../lib/changelog.js';
-import { cap, capCasesLabel, courtListener, coverage, formatCount, indexVersion } from '../lib/collection.js';
+import { cap, collection, courtListener, coverage, formatCount } from '../lib/collection.js';
+import { onlyTier1 } from '../lib/release.js';
+import { noScansCount } from '../../public/js/scans.js';
 import changelog from '../../../CHANGELOG.md?raw';
+import palsgrafScan from '../assets/about/palsgraf-scan.webp';
+import textDark from '../assets/about/palsgraf-text-dark.webp';
+import textLight from '../assets/about/palsgraf-text-light.webp';
 import '../styles/theme.css';
 import '../styles/layout.css';
+import '../styles/about.css';
 
-const releases = parseChangelog(changelog, { limit: 3, maxItems: 8 });
-import Brand from '../components/Brand.astro';
-import SiteHead from '../components/SiteHead.astro';
+const [latest] = parseChangelog(changelog, { limit: 1 });
+// CAP's share of the decisions, for the bar; the figures are beside it as text.
+const capShare = (100 * cap.cases) / collection.decisions;
+const volumes = formatCount(cap.volumes);
+const indexed = cap.indexed_volumes === cap.volumes ? 'copied and indexed' : `copied, ${formatCount(cap.indexed_volumes)} indexed`;
+const what = 'stare.pub resolves U.S. case citations to full text, with the original scans for cases from the Caselaw Access Project';
 ---
 
 <html lang="en">
@@ -18,9 +30,9 @@ import SiteHead from '../components/SiteHead.astro';
 		<SiteHead />
 		<title>About · stare.pub</title>
 		<link rel="alternate" type="application/atom+xml" title="stare.pub updates" href="/updates.xml" />
-		<meta name="description" content={`stare.pub resolves U.S. case citations to full text and original scans: ${coverage}.`} />
+		<meta name="description" content={`${what}: ${coverage}.`} />
 		<meta property="og:title" content="About §tare.pub" />
-		<meta property="og:description" content={`U.S. case citations to full text and original scans: ${coverage}. The CAP cases are preserved by Codex Publicus.`} />
+		<meta property="og:description" content={`${what}: ${coverage}.`} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://stare.pub/about" />
 		<meta property="og:image" content="https://stare.pub/og-image.png" />
@@ -34,120 +46,132 @@ import SiteHead from '../components/SiteHead.astro';
 		</script>
 	</head>
 	<body>
-		<header class="page-topbar"><a href="/"><Brand /></a><button class="page-theme-toggle" id="page-theme-btn" title="Toggle dark mode">&#9790;</button></header>
-		<div class="page">
-			<main>
+		<SiteHeader here="/about" />
+		<div class="about">
+			<main id="main" tabindex="-1">
 			<h1>About stare.pub</h1>
-			<p><strong>stare.pub</strong> resolves U.S. case citations to the full text of the decision and to the original scanned pages of the reporter it was printed in. Type <em>31 A.2d 647</em> and you get the opinion. It's a <a href="https://codexpublicus.org" target="_blank" rel="noopener">Codex Publicus</a> project, built by <a href="https://x.com/lokkju" target="_blank" rel="noopener">lokkju</a>.</p>
-			<p>Everything runs in your browser. The site, the citation index and the case data are all static files: there's no server doing work on your behalf, no database, and no API to go down. There's no account to create and nothing to sign up for. I count visits with <a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener">Cloudflare Web Analytics</a>, which sets no cookies and reports only aggregate numbers.</p>
-			<p>stare.pub aggregates published case law from the Caselaw Access Project and CourtListener, and produces it as static data you can host yourself: the citation index, the case records, the reporter map and the schemas, served as plain files anyone can mirror, with no account, key or per-request server. Agents and tools use those same files with plain GETs, or through tools that run on their own machine (the <code>stare</code> command line tool and its local MCP server, <code>stare mcp</code>, both in alpha) rather than a hosted API. <a href="/llms.txt">llms.txt</a> has the recipe, and <a href="/data">the data page</a> describes the files.</p>
+			<p class="about-lead">Type a citation and read the case. For cases from the Caselaw Access Project, see the page it was printed on.</p>
+
+			<section class="follow" aria-label="One citation, start to finish">
+				<p class="follow-cite">Palsgraf v. Long Island R.R. Co., <mark>248 N.Y. 339</mark> (1928)</p>
+				<ol>
+					<li>
+						<h2>It is found</h2>
+						Type it, or paste a whole brief. citare, the site's citation parser, reads it.
+						<dl><dt>volume</dt><dd>248</dd><dt>reporter</dt><dd>N.Y.</dd><dt>page</dt><dd>339</dd><dt>year</dt><dd>1928</dd></dl>
+					</li>
+					<li>
+						<h2>The case opens</h2>
+						Your browser fetches the case and shows the opinion.
+						<span class="follow-crop">
+							<img class="in-light" src={textLight.src} width={textLight.width} height={textLight.height} loading="lazy" decoding="async" alt="The start of the opinion in the reader, as text" />
+							<img class="in-dark" src={textDark.src} width={textDark.width} height={textDark.height} loading="lazy" decoding="async" alt="The start of the opinion in the reader, as text" />
+						</span>
+					</li>
+					<li>
+						<h2>So does the scan</h2>
+						The printed page, for cases from the Caselaw Access Project.
+						<span class="follow-crop"><img src={palsgrafScan.src} width={palsgrafScan.width} height={palsgrafScan.height} loading="lazy" decoding="async" alt="The scan of page 339 of volume 248 of the New York Reports, where Palsgraf starts" /></span>
+					</li>
+					<li>
+						<h2>It keeps its address</h2>
+						Court, case and date make a permanent link.
+						<span class="follow-addr">stare.pub/<wbr />k/us/ny/<wbr /><span>rpt.248-ny-339/</span><wbr /><span>1928-05-29</span></span>
+					</li>
+				</ol>
+			</section>
+
+			<div class="about-trio">
+				<div><b>No server</b>Static files and your browser. No database, and no API to go down.</div>
+				<div><b>No account</b>Nothing to sign up for.</div>
+				<div><b>No cookies</b><a href="https://www.cloudflare.com/web-analytics/" target="_blank" rel="noopener">Cloudflare Web Analytics</a> counts visits, in aggregate only.</div>
+			</div>
+
+			<details id="how-it-works">
+				<summary>What your browser downloads, and how the scans work</summary>
+				<p>When you look up a citation, your browser:</p>
+				<ul>
+					<li>fetches the volume's citation index, a gzipped text file usually under 2 KB, which says which case starts on which page;</li>
+					<li>fetches the volume's case data, a zip of typically 1.5 MB, from the Codex Publicus copy at data.stare.pub, or for a case from CourtListener, that one case's record, a single gzipped JSON file;</li>
+					<li>unpacks and renders the case itself, using a WebAssembly build of the same Rust code the <code>stare</code> command line tool runs;</li>
+					<li>caches both files, so later lookups in that volume don't download them again.</li>
+				</ul>
+				<p>A case has three views. Reader is its text. Archival PDF shows the case's pages from our archival PDF of the volume: the bitonal scans, with the OCR as a text layer you can select and copy. The PDFs are linearized, so the viewer reads the file's header and cross-reference table and then only the pages you look at, a few hundred KB of a file that runs to 84 MB for the largest volume. Raw Scans shows CAP's original color scans. Each page is a color JPEG of about 180 KB inside the volume's tar archive, which typically runs around 200 MB; the viewer reads the archive's table of contents and fetches only the bytes of the page you're looking at.</p>
+				<p>A case from CourtListener has one view, Reader: its record is text, with no scans and no PDF.</p>
+			</details>
+
+			<h2 id="why">Why it exists</h2>
 			<p>Published case law is the law. Reading it shouldn't depend on a subscription, or on any one institution's continued goodwill and funding.</p>
 
-			<h2>The data</h2>
+			<h2 id="sources">Where the cases come from</h2>
 			<p>stare.pub holds {coverage}.</p>
-			<p>Most of the cases come from the <a href="https://case.law/" target="_blank" rel="noopener">Caselaw Access Project</a> (CAP). Between 2013 and 2018 the Harvard Law School Library scanned its collection of American case reporters: {formatCount(cap.volumes)} volumes holding {capCasesLabel}, decided between {cap.first_year} and {cap.last_year}. The case data is public domain.</p>
-			<p>Ravel Law paid for the scanning in exchange for a period of exclusive commercial use, which passed to LexisNexis when it bought Ravel in 2017 and ran until March 2024. When it ended, Harvard published the whole corpus as bulk files at <a href="https://static.case.law/" target="_blank" rel="noopener">static.case.law</a>, and on September 1, 2024 it retired the CAP website and its API. The bulk files are still up. Nobody has said for how long.</p>
-			<p>Codex Publicus holds a complete copy of that release, all 10.4 TB of it: the case text, the page scans, the OCR and the metadata. stare.pub reads its case text from that copy.</p>
-			<p>The rest come from <a href="https://www.courtlistener.com/" target="_blank" rel="noopener">CourtListener</a>, the case law archive run by the <a href="https://free.law/" target="_blank" rel="noopener">Free Law Project</a>. From CourtListener's <a href="https://www.courtlistener.com/help/api/bulk-data/" target="_blank" rel="noopener">bulk data</a> stare.pub takes the opinions and metadata of cases CAP doesn't hold, including the decisions after CAP's last volumes, and the parallel citations CourtListener records, so a citation to one reporter finds the same decision printed in another. CourtListener marks its bulk data with the <a href="https://creativecommons.org/publicdomain/mark/1.0/" target="_blank" rel="noopener">Public Domain Mark 1.0</a>, "free of known copyright restrictions." The live index, {indexVersion}, is built from CourtListener's export of {courtListener.export}, and data.stare.pub serves {formatCount(courtListener.records)} case records from it. Each record names CourtListener and Free Law Project as its source, and the case view links the opinion on CourtListener. Those cases have text and metadata but no page scans.</p>
+			<svg class="about-mix" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width={capShare.toFixed(2)} height="1" /><rect x={(capShare + 0.2).toFixed(2)} width={(99.8 - capShare).toFixed(2)} height="1" /></svg>
+			<div class="about-mixkey">
+				<div><a href="https://case.law/" target="_blank" rel="noopener">Caselaw Access Project</a> (CAP)<br /><b>{formatCount(cap.cases)}</b> CAP cases, {cap.first_year} to {cap.last_year}, with page scans for all but {noScansCount()} of its {volumes} volumes</div>
+				<div><a href="https://www.courtlistener.com/" target="_blank" rel="noopener">CourtListener</a>, by the <a href="https://free.law/" target="_blank" rel="noopener">Free Law Project</a><br /><b>{formatCount(courtListener.records)}</b> records of cases CAP doesn't hold, from its <a href="https://www.courtlistener.com/help/api/bulk-data/" target="_blank" rel="noopener">bulk data</a> of {courtListener.export}, text only</div>
+			</div>
+			<dl class="about-dates">
+				<dt>2013 to 2018</dt><dd>The Harvard Law School Library scans its case reporters, {volumes} volumes. Ravel Law pays, for a period of exclusive commercial use.</dd>
+				<dt>2017</dt><dd>LexisNexis buys Ravel, and the exclusive use with it.</dd>
+				<dt>March 2024</dt><dd>The exclusive use ends. Harvard publishes everything as bulk files at <a href="https://static.case.law/" target="_blank" rel="noopener">static.case.law</a>.</dd>
+				<dt>September 1, 2024</dt><dd>Harvard retires the CAP website and its API. The bulk files are still up. Nobody has said for how long.</dd>
+				<dt>Now</dt><dd>Codex Publicus holds a complete copy of that release, {cap.size}. stare.pub reads from it.</dd>
+			</dl>
 
-			<h2>How it works</h2>
-			<p>When you look up a citation, your browser:</p>
-			<ul>
-				<li>fetches the volume's citation index, a gzipped text file usually under 2 KB, which says which case starts on which page;</li>
-				<li>fetches the volume's case data, a zip of typically 1.5 MB, from the Codex Publicus copy at data.stare.pub, or for a case from CourtListener, that one case's record, a single gzipped JSON file;</li>
-				<li>unpacks and renders the case itself, using a WebAssembly build of the same Rust code the <code>stare</code> command line tool runs;</li>
-				<li>caches both files, so later lookups in that volume don't download them again.</li>
-			</ul>
-			<p>A case has three views. Reader is its text. Archival PDF shows the case's pages from our archival PDF of the volume: the bitonal scans, with the OCR as a text layer you can select and copy. The PDFs are linearized, so the viewer reads the file's header and cross-reference table and then only the pages you look at, a few hundred KB of a file that runs to 84 MB for the largest volume. Raw Scans shows CAP's original color scans. Each page is a color JPEG of about 180 KB inside the volume's tar archive, which typically runs around 200 MB; the viewer reads the archive's table of contents and fetches only the bytes of the page you're looking at.</p>
+			<h2 id="keep-a-copy">Keep a copy</h2>
+			<OwnCopy level={3}>One signed file, for a Raspberry Pi or any static web server.</OwnCopy>
+			<div class="about-ways">
+				<div><b>Seed it</b>The copy's torrent is named in its <code>release.json</code>.</div>
+				<div><b>Mirror CAP</b>All {cap.size}, from <a href="https://static.case.law/" target="_blank" rel="noopener">static.case.law</a>. Keep it to a request or two a second.</div>
+				<div><b>Pin it on IPFS</b>Once the CIDs are published.</div>
+			</div>
 
-			<h2>Where it stands</h2>
-			<p>Done:</p>
-			<ul>
-				<li><strong>The mirror.</strong> All {formatCount(cap.volumes)} volumes of the CAP release are copied, counted and held read-only.</li>
-				<li><strong>The index.</strong> {formatCount(cap.indexed_volumes)} CAP volumes are indexed and resolve today.</li>
-				<li><strong>Citation detection.</strong> citare, a Rust citation parser I wrote, finds the citations in every case you read and in anything you paste into the brief checker, including plain forms like 31 A.2d 647.</li>
-				<li><strong>Our own case text.</strong> Case data is served from the Codex Publicus copy, not from static.case.law.</li>
-				<li><strong>CourtListener.</strong> {formatCount(courtListener.records)} records of cases CAP doesn't hold, from CourtListener's export of {courtListener.export}, are published, and the index points their citations at them; CourtListener's parallel citations link a case's other printings to it.</li>
-				<li><strong>Archival PDFs.</strong> One PDF/A per volume, built from the original bitonal scans with lossless compression, with the OCR as an invisible, searchable text layer and a bookmark for every case. Every page is checked against its source scan, pixel for pixel. They come out about a quarter smaller than CAP's own PDFs of the same volumes, which have no text layer at all. Every volume with page scans has one, and the reader's Archival PDF view reads them.</li>
-				<li><strong>Full-text search</strong>, served as static files like everything else: <a href="/search/">search</a> finds decisions by the words in their text or their names, filtered by jurisdiction, court and years.</li>
-				<li><strong>Permanent addresses.</strong> A decision's court record key opens it at <code>/k/&lt;key&gt;/</code>, <code>/c/</code> opens a citation, and <code>/d/&lt;id&gt;/</code> a CourtListener record no citation reaches. The case sidebar lists a decision's other printings and its records from other sources.</li>
-				<li><strong>Your own copy.</strong> The site and its citation index are published as a signed download that runs on any static web server; <a href="/self-host/">Run your own copy</a> says how.</li>
-				<li><strong>The <code>stare</code> tool and its MCP server.</strong> <code>stare mcp</code> lets an agent check a brief's citations and read the cases on its own machine, against the same files. Linux builds are on <a href="https://github.com/codexpublicus/stare/releases" target="_blank" rel="noopener">GitHub</a>.</li>
-			</ul>
-			<p>In progress:</p>
-			<ul>
-				<li><strong>Structured case text.</strong> Every decision in Akoma Ntoso, the OASIS standard for legal documents, with a stable identifier for each opinion.</li>
-			</ul>
-			<p>Planned:</p>
-			<ul>
-				<li><strong>Statutes and regulations</strong>: the U.S. Code, the Statutes at Large and the state codes, from the public sources that publish them.</li>
-				<li><strong>Larger copies</strong>: case text and search, the archival PDFs and CAP's raw archive as downloads beside the citation index.</li>
-				<li><strong>IPFS and torrents of the CAP data</strong>, for anyone to pin and seed.</li>
-				<li><strong>The site itself on IPFS</strong>, where the whole system can outlive any single host, this one included.</li>
-			</ul>
+			<h2 id="status">Where it stands</h2>
+			<div class="about-stand">
+				<div>
+					<h3>Working</h3>
+					<ul class="done">
+						<li>All {volumes} CAP volumes {indexed}</li>
+						<li>Citations found in every case and pasted brief</li>
+						<li>{formatCount(courtListener.records)} CourtListener records</li>
+						<li>Parallel citations</li>
+						<li>Archival PDFs with selectable text, for CAP's scanned volumes</li>
+						<li><a href="/search/">Full-text search</a> by court and year</li>
+						<li>Permanent addresses</li>
+						<li><a href="/self-host/">Your own copy</a></li>
+						<li>The <code>stare</code> tool and its MCP server, in alpha</li>
+					</ul>
+				</div>
+				<div>
+					<h3>In progress</h3>
+					<ul class="doing"><li>Every decision in Akoma Ntoso</li></ul>
+					<h3>Planned</h3>
+					<ul>
+						<li>Statutes and regulations</li>
+						{onlyTier1 && <li>Larger copies: text, PDFs, scans</li>}
+						<li>CAP data on IPFS and torrents</li>
+						<li>The site itself on IPFS</li>
+					</ul>
+				</div>
+			</div>
+			<!-- #whats-new: the anchor of the release notes that were here; they are on /updates. -->
+			<p id="whats-new">{latest && <>Latest release: <a href={`/updates#${latest.version}`}>{latest.version}</a>. </>}<a href="/updates">All updates</a> or the <a href="/updates.xml">Atom feed</a>.</p>
 
-			<h2 id="whats-new">What's new</h2>
-			{releases.length === 0 && <p>No site releases yet.</p>}
-			{releases.map(release => (
-				<section class="whats-new-release">
-					<h3>
-						{release.version}
-						{release.date && <span class="whats-new-date"> &middot; {release.date}</span>}
-					</h3>
-					{release.groups.map(group => (
-						<>
-							<p class="whats-new-group">{group.title}</p>
-							<ul>
-								{group.items.map(item => (
-									<li>{item}</li>
-								))}
-								{group.more > 0 && <li>and {group.more} more</li>}
-							</ul>
-						</>
-					))}
-				</section>
-			))}
-			<p><a href="/updates">All updates</a> &middot; <a href="/updates.xml">Atom feed</a></p>
+			<h2 id="built-on">Built on</h2>
+			<dl class="about-built">
+				<div><dt><a href="https://case.law/" target="_blank" rel="noopener">Caselaw Access Project</a></dt><dd>Most of the cases and every scan, from the Harvard Law School Library and its <a href="https://lil.law.harvard.edu/" target="_blank" rel="noopener">Library Innovation Lab</a>. Public domain (CC0).</dd></div>
+				<div><dt><a href="https://www.courtlistener.com/" target="_blank" rel="noopener">CourtListener</a></dt><dd>Cases CAP doesn't hold and parallel citations, from the <a href="https://free.law/" target="_blank" rel="noopener">Free Law Project</a>. <a href="https://creativecommons.org/publicdomain/mark/1.0/" target="_blank" rel="noopener">Public Domain Mark 1.0</a>.</dd></div>
+				<div><dt><a href="https://github.com/codexpublicus/citare" target="_blank" rel="noopener">citare</a></dt><dd>The citation parser. Inspired by the <a href="https://free.law/" target="_blank" rel="noopener">Free Law Project</a>'s eyecite, with their reporters-db.</dd></div>
+				<div><dt><a href="https://www.oasis-open.org/committees/legaldocml/" target="_blank" rel="noopener">Akoma Ntoso</a> and PDF/A</dt><dd>The standards for the structured text and the archival PDFs.</dd></div>
+				<div><dt><a href="https://www.rust-lang.org/" target="_blank" rel="noopener">Rust</a> and <a href="https://astro.build/" target="_blank" rel="noopener">Astro</a></dt><dd>The lookup code, as WebAssembly and a command line tool, and the site.</dd></div>
+				<div><dt><a href="https://www.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a></dt><dd>Serves the site and the files. Any static host would do.</dd></div>
+			</dl>
 
-			<h2>Help preserve case law</h2>
-			<p>Harvard has kept the bulk files online so far. One host is still one point of failure, and every independent copy of the full release is one more place it survives if static.case.law goes away.</p>
-			<ul>
-				<li><strong>Run a copy of stare.pub.</strong> The site and its citation index download as one signed tar and run on a Raspberry Pi; <a href="/self-host/">Run your own copy</a> has the steps.</li>
-				<li><strong>Mirror CAP.</strong> The whole release is at <a href="https://static.case.law/" target="_blank" rel="noopener">static.case.law</a>. If you have 10.4 TB to spare, take a copy, and keep it to a request or two a second.</li>
-				<li><strong>Pin it</strong> on IPFS, once we publish the CIDs.</li>
-				<li><strong>Seed it.</strong> The current copy's tar has a torrent, named in its <code>release.json</code>; per-reporter torrents of the CAP data will follow.</li>
-			</ul>
-
-			<h2>Built on</h2>
-			<ul>
-				<li><strong><a href="https://case.law/" target="_blank" rel="noopener">Caselaw Access Project</a></strong>: most of the cases on this site and every page scan, scanned and transcribed by the Harvard Law School Library and its <a href="https://lil.law.harvard.edu/" target="_blank" rel="noopener">Library Innovation Lab</a>. The case law is public domain (CC0).</li>
-				<li><strong><a href="https://www.courtlistener.com/" target="_blank" rel="noopener">CourtListener</a></strong>: the cases CAP doesn't hold and parallel citations, from the <a href="https://free.law/" target="_blank" rel="noopener">Free Law Project</a>'s <a href="https://www.courtlistener.com/help/api/bulk-data/" target="_blank" rel="noopener">bulk data</a>, which it marks with the <a href="https://creativecommons.org/publicdomain/mark/1.0/" target="_blank" rel="noopener">Public Domain Mark 1.0</a>.</li>
-				<li><strong>citare</strong>: the citation parser behind the reader and the brief checker, written in Rust and compiled to WebAssembly. It's a Codex Publicus project, inspired by the <a href="https://free.law/" target="_blank" rel="noopener">Free Law Project</a>'s eyecite, and it uses their reporters-db for its reporter data.</li>
-				<li><strong><a href="https://www.oasis-open.org/committees/legaldocml/" target="_blank" rel="noopener">Akoma Ntoso</a></strong>: the OASIS standard for legal documents, which the structured case text will follow.</li>
-				<li><strong>PDF/A</strong>: the ISO archival PDF standard the per-volume PDFs are built to.</li>
-				<li><strong><a href="https://www.rust-lang.org/" target="_blank" rel="noopener">Rust</a></strong>: the core lookup code, compiled to the <code>stare</code> command line tool and to WebAssembly for the browser. The index is one small gzipped text file per volume, a line for each case's first page, so the case on any page is one lookup away.</li>
-				<li><strong><a href="https://astro.build/" target="_blank" rel="noopener">Astro</a></strong>: the site, as plain HTML, JavaScript and CSS.</li>
-				<li><strong><a href="https://www.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a></strong>: Workers serve the site and R2 holds the index and the case text. Any static host would do, whether S3, IPFS or a directory on your own machine.</li>
-			</ul>
-			<p>stare.pub is one of the <a href="https://codexpublicus.org" target="_blank" rel="noopener">Codex Publicus</a> projects. Write to <a href="mailto:info@codexpublicus.org">info@codexpublicus.org</a> with questions, corrections or a mirror you run.</p>
-
-			<a href="/" class="back-link">&larr; Back to stare.pub</a>
+			<h2 id="contact">Write to me</h2>
+			<p><a href="mailto:info@codexpublicus.org">info@codexpublicus.org</a>, with questions, corrections or a mirror you run. Files for programs: <a href="/llms.txt">llms.txt</a> and <a href="/data">the data page</a>.</p>
 			</main>
 
 			<SiteFooter />
 		</div>
-	<script is:inline>
-			(function() {
-				var btn = document.getElementById('page-theme-btn');
-				if (!btn) return;
-				try { if (localStorage.getItem('stare-theme') === 'dark' || (!localStorage.getItem('stare-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) btn.textContent = '\u2600'; } catch(e) {}
-				btn.addEventListener('click', function(e) {
-					e.preventDefault();
-					var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-					if (isDark) { document.documentElement.removeAttribute('data-theme'); btn.textContent = '\u263E'; try { localStorage.setItem('stare-theme', 'light'); } catch(e) {} }
-					else { document.documentElement.setAttribute('data-theme', 'dark'); btn.textContent = '\u2600'; try { localStorage.setItem('stare-theme', 'dark'); } catch(e) {} }
-				});
-			})();
-		</script>
 	</body>
 </html>
