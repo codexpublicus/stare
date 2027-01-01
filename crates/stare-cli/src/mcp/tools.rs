@@ -6,7 +6,7 @@
 use super::cursor::Cursor;
 use super::error::{Code, ToolError, ToolResult};
 use super::meta;
-use super::refs::{case_ref, parse_case_ref, reader_url};
+use super::refs::{case_ref, case_url, parse_case_ref};
 use super::session::{Pin, Session};
 use super::text::{find, CaseText};
 use crate::engine::check::{check_text, CheckReport, CheckStatus, CheckedCitation};
@@ -679,6 +679,7 @@ fn read_case(
 
 /// A case's metadata, as `resolve_citation` and `get_case` give it.
 fn summary(
+    src: &Sources,
     id: Option<&str>,
     cr: &CaseRef,
     provenance: Option<String>,
@@ -698,7 +699,7 @@ fn summary(
         "docket_number": raw.get("docket_number"),
         "source": if case.source_name() == "courtlistener" { "courtlistener" } else { "cap" },
         "provenance": provenance,
-        "reader_url": id.and_then(reader_url),
+        "reader_url": case_url(src, id, Some(cr)),
     });
     if let Some(s) = case.source.as_ref().filter(|s| s.name == "courtlistener") {
         v["courtlistener"] = json!({
@@ -721,7 +722,7 @@ fn resolve_citation(call: &mut Call, input: ResolveInput) -> ToolResult<Answer> 
     let mut cases = Vec::new();
     for (id, cr, provenance) in &r.cases {
         let (case, raw) = read_case(call, &src, cr)?;
-        cases.push(summary(Some(id), cr, provenance.clone(), &case, &raw));
+        cases.push(summary(&src, Some(id), cr, provenance.clone(), &case, &raw));
     }
     let raw = r.citation["raw"]
         .as_str()
@@ -861,7 +862,7 @@ fn get_case(call: &mut Call, input: GetCaseInput) -> ToolResult<Answer> {
                 let listed: Vec<Value> = r
                     .cases
                     .iter()
-                    .map(|(id, cr, _)| json!({"case_ref": case_ref(cr), "reader_url": reader_url(id)}))
+                    .map(|(id, cr, _)| json!({"case_ref": case_ref(cr), "reader_url": case_url(&src, Some(id), Some(cr))}))
                     .collect();
                 let text = match r.status {
                     "ambiguous" => format!(
@@ -903,7 +904,7 @@ fn get_case(call: &mut Call, input: GetCaseInput) -> ToolResult<Answer> {
     let mut out = json!({ "status": "found", "case_ref": ref_str });
     let mut text = String::new();
     if parts.iter().any(|p| p == "metadata") {
-        let mut m = summary(id.as_deref(), &cr, provenance, &case, &raw);
+        let mut m = summary(&src, id.as_deref(), &cr, provenance, &case, &raw);
         m["opinions"] = case
             .casebody
             .opinions
@@ -1042,10 +1043,10 @@ pub struct CheckInput {
 
 /// A citation as `check_brief` lists it: `stare check --json`'s fields, plus its case's
 /// `case_ref` and `reader_url`.
-pub fn citation_json(c: &CheckedCitation) -> Value {
+pub fn citation_json(src: &Sources, c: &CheckedCitation) -> Value {
     let mut v = serde_json::to_value(c).unwrap_or(Value::Null);
     v["case_ref"] = c.case_ref.as_ref().map(case_ref).into();
-    v["reader_url"] = c.case.as_deref().and_then(reader_url).into();
+    v["reader_url"] = case_url(src, c.case.as_deref(), c.case_ref.as_ref()).into();
     v
 }
 
@@ -1151,7 +1152,7 @@ fn check_brief(call: &mut Call, input: CheckInput) -> ToolResult<Answer> {
         let names = read_names(call, &src, &report, &page);
         let mut listed = Vec::new();
         for (g, name) in page.iter().zip(names) {
-            listed.push(cited_case(&report, *g, name));
+            listed.push(cited_case(&src, &report, *g, name));
         }
         text.push_str(&format!(
             "\nCited cases {} to {} of {}:\n",
@@ -1195,7 +1196,7 @@ fn check_brief(call: &mut Call, input: CheckInput) -> ToolResult<Answer> {
             .iter()
             .skip(offset)
             .take(max)
-            .map(citation_json)
+            .map(|c| citation_json(&src, c))
             .collect();
         text.push_str(&format!(
             "\nCitations {} to {} of {} are in the structured result.\n",
@@ -1296,7 +1297,7 @@ fn read_names(
 }
 
 /// One cited case as `check_brief` lists it.
-fn cited_case(report: &CheckReport, g: usize, name: Option<String>) -> Value {
+fn cited_case(src: &Sources, report: &CheckReport, g: usize, name: Option<String>) -> Value {
     let group = &report.grouping.groups[g];
     let primary = &report.citations[report.primaries[g]];
     let mut forms = Vec::new();
@@ -1320,7 +1321,7 @@ fn cited_case(report: &CheckReport, g: usize, name: Option<String>) -> Value {
         "group": g,
         "case": primary.case,
         "case_ref": primary.case_ref.as_ref().map(case_ref),
-        "reader_url": primary.case.as_deref().and_then(reader_url),
+        "reader_url": case_url(src, primary.case.as_deref(), primary.case_ref.as_ref()),
         "name": name,
         "status": primary.status,
         "needs_review": group.members.iter().any(|&i| report.citations[i].needs_review),

@@ -520,6 +520,20 @@ impl Entry {
         self.alias_target().is_some()
     }
 
+    /// `(folder, case_file)` of a CAP case of the volume's own, at the scan's page or at its
+    /// official one ([`is_official`]), which names its own volume; None for another
+    /// volume's case and for a CourtListener record.
+    pub fn own_case(&self) -> Option<(Option<&str>, &str)> {
+        if let Some(own) = self.cap_case() {
+            return Some(own);
+        }
+        let (_, folder, file) = self.alias_target()?;
+        self.via
+            .as_deref()
+            .is_some_and(is_official)
+            .then_some((Some(folder), file))
+    }
+
     /// Where a page's entries go in a lookup: its own CAP cases, then aliases, then
     /// CourtListener's records.
     fn rank(&self) -> u8 {
@@ -700,6 +714,79 @@ pub fn decode(bytes: &[u8]) -> Result<String> {
 /// Parse a fetched index file, gzipped or plain.
 pub fn parse_bytes(bytes: &[u8]) -> Result<VolumeIndex> {
     Ok(parse(&decode(bytes)?))
+}
+
+/// The sequence a case file ends with (`0647-02` is 2), else 1.
+pub fn file_seq(case_file: &str) -> u32 {
+    match case_file.rsplit_once('-') {
+        Some((_, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => {
+            n.parse().unwrap_or(1).max(1)
+        }
+        _ => 1,
+    }
+}
+
+/// The address the reader opens a CAP case at: its page and its number there, from the
+/// whole of its volume's index (`entries`, every part's, in order). The page is the
+/// case's official one when the index has it, never one read from the file's name, which
+/// is the scan's and can be another case's official page. `volume` is the index file's
+/// and `folder` the case's CAP folder (`138-2` in `138`'s file). None when the index
+/// doesn't list the case.
+///
+/// The rule is the site's (`web/public/js/pagecases.js`, `numberedCases`): a case has the
+/// number its file name ends with, unless an earlier case at the page has it, and then the
+/// lowest one free.
+pub fn case_address(
+    entries: &[Entry],
+    volume: &str,
+    folder: &str,
+    case_file: &str,
+) -> Option<(PageKey, u32)> {
+    let is_case = |e: &Entry| {
+        e.own_case()
+            .is_some_and(|(f, file)| f.unwrap_or(volume) == folder && file == case_file)
+    };
+    let official = |e: &&Entry| e.via.as_deref().is_some_and(is_official);
+    let line = entries
+        .iter()
+        .filter(|e| is_case(e))
+        .find(official)
+        .or_else(|| entries.iter().find(|e| is_case(e)))?;
+
+    let mut there: Vec<&Entry> = entries
+        .iter()
+        .filter(|e| e.page == line.page && e.source == Source::Cap)
+        .collect();
+    there.sort_by_key(|e| e.rank());
+    // The page's own cases are those in its first case's folder; a folder folded into
+    // another volume's file is cited by name, and has only its own.
+    let folder_of = |e: &Entry| e.own_case().map(|(f, _)| f.unwrap_or(volume).to_string());
+    let group = if folder != volume {
+        Some(folder.to_string())
+    } else {
+        there.iter().find_map(|e| folder_of(e))
+    };
+    let (own, others): (Vec<&Entry>, Vec<&Entry>) =
+        there.into_iter().partition(|e| folder_of(e) == group);
+
+    let mut taken = std::collections::BTreeSet::new();
+    let mut numbers: Vec<(&Entry, Option<u32>)> = Vec::new();
+    for e in own {
+        let n = e.own_case().map_or(1, |(_, file)| file_seq(file));
+        numbers.push((e, taken.insert(n).then_some(n)));
+    }
+    numbers.extend(others.into_iter().map(|e| (e, None)));
+    for (e, n) in numbers {
+        let n = n.unwrap_or_else(|| {
+            let free = (1..).find(|n| !taken.contains(n)).unwrap_or(1);
+            taken.insert(free);
+            free
+        });
+        if is_case(e) {
+            return Some((e.page.clone(), n));
+        }
+    }
+    None
 }
 
 /// Which part a page is in, given part 0's `#parts` header: 0 before the first later
@@ -1122,6 +1209,51 @@ mod tests {
     fn one_huge_page_stays_in_one_part() {
         let entries: Vec<Entry> = (0..30).map(|i| cl(Number(7), i, H1)).collect();
         assert_eq!(write_parts(entries, 4).len(), 1);
+    }
+
+    /// 3 N.J.L. (build v2026.11.05.3): the scan has Den v. Green on page 416, officially
+    /// 850, and page 416 is officially Potter v. Potter; three cases are officially at 456.
+    /// web/tests/pagecases.test.js checks the site's numbers on the same lines.
+    #[test]
+    fn a_case_file_is_at_its_official_page() {
+        let njl = parse(
+            "9,cap,0009-01\n9,cap,0009-02\n51,cap,0051-01\n\
+             416,cap,njl/3/0009-02,via=official:njl\n\
+             456,cap,njl/3/0048-02,via=official:njl\n\
+             456,cap,njl/3/0050-01,via=official:njl\n\
+             456,cap,njl/3/0051-01,via=official:njl\n\
+             850,cap,njl/3/0416-01,via=official:njl\n",
+        )
+        .entries;
+        let at = |file: &str| case_address(&njl, "3", "3", file).map(|(p, n)| (page_text(&p), n));
+        assert_eq!(at("0416-01"), Some(("850".into(), 1)));
+        assert_eq!(at("0009-02"), Some(("416".into(), 2)));
+        assert_eq!(at("0009-01"), Some(("9".into(), 1)));
+        assert_eq!(at("0048-02"), Some(("456".into(), 2)));
+        assert_eq!(at("0050-01"), Some(("456".into(), 1)));
+        assert_eq!(at("0051-01"), Some(("456".into(), 3)));
+        assert_eq!(at("0416-02"), None);
+    }
+
+    #[test]
+    fn a_case_address_in_a_split_volume_or_beside_other_volumes() {
+        let e = parse(
+            "8,cap,0008-01\n8,cap,138-2/0008-01\n109,cap,138-2/0109-01\n\
+             109,cap,a3d/138/0110-01,via=official:a3d\n200,cap,neb/128/0200-01,via=cl:5\n\
+             899,cap,899-A-01\n899,cap,899-C-01\nxxix,cap,xxix-02\n",
+        )
+        .entries;
+        let at = |folder: &str, file: &str| {
+            case_address(&e, "138", folder, file).map(|(p, n)| (page_text(&p), n))
+        };
+        assert_eq!(at("138", "0008-01"), Some(("8".into(), 1)));
+        assert_eq!(at("138-2", "0008-01"), Some(("8".into(), 1)));
+        // Another folder's case is first at the page.
+        assert_eq!(at("138", "0110-01"), Some(("109".into(), 2)));
+        assert_eq!(at("138", "899-C-01"), Some(("899".into(), 2)));
+        assert_eq!(at("138", "xxix-02"), Some(("xxix".into(), 2)));
+        // Another volume's case isn't at this volume's address.
+        assert_eq!(at("138", "0200-01"), None);
     }
 
     #[test]

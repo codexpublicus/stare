@@ -2,6 +2,8 @@
 //! `get_case` reads back, and its `reader_url`, the stare.pub address for a person.
 
 use super::error::{Code, ToolError, ToolResult};
+use crate::engine::resolve::{case_address, CaseAddress};
+use crate::engine::Sources;
 use stare::parallel::CaseRef;
 
 /// `cap:<slug>/<folder>/<file>` (`cap:a2d/31/0647-01`) or `cl:<cluster>/<hash>`
@@ -67,8 +69,9 @@ pub fn parse_case_ref(s: &str) -> ToolResult<CaseRef> {
 
 /// The stare.pub address of a case named as [`stare::parallel`] names cases
 /// (`a2d/31/657-2`, the second case at 31 A.2d 657): `https://stare.pub/#a2d/31/657-02`,
-/// as the site's `caseHash` writes it. None for a name that isn't one.
-pub fn reader_url(id: &str) -> Option<String> {
+/// as the site's `caseHash` writes it. None for a name that isn't one. The name of a CAP
+/// case has the page CAP's scan puts it on, so its address is [`case_url`]'s.
+fn reader_url(id: &str) -> Option<String> {
     let mut parts = id.splitn(3, '/');
     let (slug, volume, rest) = (parts.next()?, parts.next()?, parts.next()?);
     let (page, seq) = match rest.rsplit_once('-') {
@@ -79,10 +82,40 @@ pub fn reader_url(id: &str) -> Option<String> {
         }
         _ => (rest, 1),
     };
-    Some(format!(
+    Some(address_url(slug, volume, page, seq))
+}
+
+fn address_url(slug: &str, volume: &str, page: &str, seq: u32) -> String {
+    format!(
         "https://stare.pub/#{slug}/{volume}/{}-{seq:02}",
         encode_uri_component(page)
-    ))
+    )
+}
+
+/// The stare.pub address of the case `id` names and `case` reads: a CAP case's from its
+/// line in its volume's index, which has its official page, since another case can be
+/// officially at the page in its file's name. None when the index doesn't list the case or
+/// can't be read: an address made from the name could open another case.
+pub fn case_url(src: &Sources, id: Option<&str>, case: Option<&CaseRef>) -> Option<String> {
+    let id = id?;
+    let Some(CaseRef::Cap {
+        reporter,
+        folder,
+        case_file,
+    }) = case
+    else {
+        return reader_url(id);
+    };
+    match case_address(src, reporter, folder, case_file).ok()? {
+        CaseAddress::At(page, n) => Some(address_url(
+            reporter,
+            folder,
+            &stare::idx::page_text(&page),
+            n,
+        )),
+        CaseAddress::Unlisted => None,
+        CaseAddress::NoIndex => reader_url(id),
+    }
 }
 
 /// JavaScript's `encodeURIComponent`.

@@ -171,7 +171,7 @@ pub fn idx_entries(
         return Ok(idx_entries(src, reporter, &number, page)?.map(|entries| {
             entries
                 .into_iter()
-                .filter(|e| e.cap_case().is_some_and(|(f, _)| f == Some(volume)))
+                .filter(|e| e.own_case().is_some_and(|(f, _)| f == Some(volume)))
                 .collect()
         }));
     }
@@ -190,6 +190,50 @@ pub fn idx_entries(
         })?
     };
     Ok(Some(index.lookup(page).into_iter().cloned().collect()))
+}
+
+/// Where a case file is in its volume, from the unified index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CaseAddress {
+    /// The page and number the reader opens it at ([`stare::idx::case_address`]).
+    At(stare::index::PageKey, u32),
+    /// The volume's index doesn't list it.
+    Unlisted,
+    /// The build or the volume has no unified index.
+    NoIndex,
+}
+
+/// The address of the case `case_file` in `<reporter>/<folder>.zip`, from every part of
+/// its volume's index.
+pub fn case_address(
+    src: &Sources,
+    reporter: &str,
+    folder: &str,
+    case_file: &str,
+) -> Result<CaseAddress> {
+    let Some(manifest) = src.manifest().filter(|m| m.has_idx()) else {
+        return Ok(CaseAddress::NoIndex);
+    };
+    let volume = manifest.folded_into(reporter, folder).unwrap_or(folder);
+    let Some(head) = fetch_idx(src, reporter, volume, 0)? else {
+        return Ok(CaseAddress::NoIndex);
+    };
+    let mut entries = head.entries;
+    for part in 1..=head.parts.len() {
+        let tail = fetch_idx(src, reporter, volume, part)?.with_context(|| {
+            format!(
+                "{} is missing",
+                stare::idx::path(reporter, volume, part).unwrap_or_default()
+            )
+        })?;
+        entries.extend(tail.entries);
+    }
+    Ok(
+        match stare::idx::case_address(&entries, volume, folder, case_file) {
+            Some((page, n)) => CaseAddress::At(page, n),
+            None => CaseAddress::Unlisted,
+        },
+    )
 }
 
 /// The first of a page's entries, read from its source: a CAP case from its folder's

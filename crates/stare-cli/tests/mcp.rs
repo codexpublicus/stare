@@ -682,3 +682,57 @@ async fn results_keep_to_their_budgets() {
     }
     client.cancel().await.unwrap();
 }
+
+/// The site's address for a case the scan has on another page than its official one (#377):
+/// the official page, however the case was cited, since another case is at the scan's.
+#[tokio::test(flavor = "multi_thread")]
+async fn reader_urls_open_a_case_at_its_official_page() {
+    let m = common::mirror_at("v2026.10.19");
+    let idx = m.index().join("v/v2026.10.19/a2d/31.idx.gz");
+    let text = "647,cap,a2d/31/0657-02,via=official:a2d\n\
+                647,cap,a2d/31/0657-01,via=official:a2d\n\
+                657,cap,0657-02\n\
+                900,cap,a2d/31/0647-01,via=official:a2d\n";
+    std::fs::write(&idx, stare::idx::gzip(text)).unwrap();
+    let client = connect(options(&m)).await;
+    let tools = client.list_all_tools().await.unwrap();
+
+    for (citation, url) in [
+        ("31 A.2d 900", "https://stare.pub/#a2d/31/900-01"),
+        ("260 N.W. 287", "https://stare.pub/#a2d/31/900-01"),
+        ("31 A.2d 657", "https://stare.pub/#a2d/31/647-02"),
+    ] {
+        let r = call(&client, "resolve_citation", json!({"citation": citation})).await;
+        let v = structured(&tools, "resolve_citation", &r);
+        assert_eq!(v["cases"][0]["reader_url"], url, "{citation}");
+    }
+    let r = call(
+        &client,
+        "check_brief",
+        json!({"text": "Elia v. Lyon, 31 A.2d 900 (1943)."}),
+    )
+    .await;
+    let v = structured(&tools, "check_brief", &r);
+    for c in [&v["citations"][0], &v["cited_cases"][0]] {
+        assert_eq!(c["case_ref"], "cap:a2d/31/0647-01");
+        assert_eq!(c["reader_url"], "https://stare.pub/#a2d/31/900-01");
+    }
+    // Two cases there: each has its own number.
+    let r = call(&client, "get_case", json!({"citation": "31 A.2d 647"})).await;
+    let v = structured(&tools, "get_case", &r);
+    assert_eq!(v["status"], "ambiguous");
+    let urls: Vec<&str> = v["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["reader_url"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        urls,
+        [
+            "https://stare.pub/#a2d/31/647-02",
+            "https://stare.pub/#a2d/31/647-01"
+        ]
+    );
+    client.cancel().await.unwrap();
+}
