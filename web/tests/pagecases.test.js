@@ -183,6 +183,22 @@ describe('resolveFile', () => {
     assert.ok(!deps.log.some((l) => l.startsWith('span')));
   });
 
+  test("in a split volume the case's bytes don't wait for the later parts", async () => {
+    const parts = ['#parts,900\n653,cap,0653-01,zip=5:6:8\n', '900,cap,njl/3/0653-01,via=official:njl,zip=5:6:8\n'];
+    const base = reader('');
+    let started;
+    const span = new Promise((r) => { started = r; });
+    const deps = {
+      ...base,
+      // The later part arrives only once the case is being read, or never.
+      readIdx: async (r, v, part) => { if (part) await span; return bytes(parts[part]); },
+      readSpan: async (...args) => { started(); return base.readSpan(...args); },
+    };
+    const timeout = new Promise((_, reject) => { setTimeout(() => reject(new Error('the case waited for part 1')), 1000).unref(); });
+    const r = await Promise.race([resolveFile('njl', '3', '0653-01', noStatus, deps), timeout]);
+    assert.deepEqual([r.page, r.seq], [900, 1]);
+  });
+
   test("an index that can't be reached says that instead", async () => {
     const deps = { ...reader(), readIdx: async () => { throw new TypeError('fetch failed'); } };
     await assert.rejects(resolveFile('njl', '3', '0416-01', noStatus, deps), /Couldn't reach the server/);

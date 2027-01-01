@@ -253,7 +253,8 @@ const filesAsCases = (files, folder) => files.map((file) => ({
  * the first being the result's own `page` and `seq`.
  *
  * The index file is the one the previous and next buttons read, and it's read in JS, so this
- * makes the requests resolve() does and doesn't wait for the WASM to start the case's.
+ * makes the requests resolve() does and doesn't wait for the WASM, or for a split volume's
+ * later parts, to start the case's.
  *
  * `deps` ({ manifest, readIdx, readSpan, wasm }) are injectable for tests.
  */
@@ -267,7 +268,16 @@ export async function resolveFile(reporter, folder, file, onStatus, deps = {}) {
     const volume = foldedInto(manifest, reporter, cited) || cited;
     let entries;
     try {
-      entries = await volumeEntries(reporter, volume, deps);
+      // Every line of a file has its span, so the case starts on the first part that has one.
+      let started = false;
+      const onPart = (part) => {
+        const line = started || !hasFeature('text') ? null
+          : part.find((e) => isOwn(e) && (e.folder || volume) === cited && e.case_file === file && parseSpan(e.zip));
+        if (!line) return;
+        started = true;
+        (deps.readSpan || fetchSpanText)(reporter, cited, parseSpan(line.zip)).catch(() => {});
+      };
+      entries = await volumeEntries(reporter, volume, { ...deps, onPart });
     } catch {
       throw new Error(`Couldn't reach the server. Check your connection and try again.`);
     }

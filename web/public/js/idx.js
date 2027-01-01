@@ -188,19 +188,26 @@ export async function idxEntriesJs(reporter, volume, page, deps = {}) {
 
 /**
  * Every entry of a volume's index file, all its parts, in order (lineEntry's), read in JS;
- * null when the volume has no `.idx.gz`. A missing later part is an error.
+ * null when the volume has no `.idx.gz`. A missing later part is an error. `deps.onPart` is
+ * given each part's entries as it arrives.
  */
 export async function volumeEntries(reporter, volume, deps = {}) {
   const read = deps.readIdx || readIdx;
   const head = await read(reporter, String(volume), 0);
   if (!head) return null;
   const first = parseIdxText(await idxText(head));
+  const entriesOf = (lines) => {
+    const entries = lines.map(lineEntry).filter(Boolean);
+    deps.onPart?.(entries);
+    return entries;
+  };
+  const start = entriesOf(first.lines);
   const rest = await Promise.all(first.parts.map(async (_, i) => {
     const bytes = await read(reporter, String(volume), i + 1);
     if (!bytes) throw new Error(`Missing part ${i + 1} of ${reporter} vol. ${volume}'s index`);
-    return parseIdxText(await idxText(bytes)).lines;
+    return entriesOf(parseIdxText(await idxText(bytes)).lines);
   }));
-  return [first.lines, ...rest].flat().map(lineEntry).filter(Boolean);
+  return [start, ...rest].flat();
 }
 
 /**
