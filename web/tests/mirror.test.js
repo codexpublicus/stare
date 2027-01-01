@@ -52,7 +52,8 @@ describe('which hosts are stare.pub', () => {
   test('stare.pub, its subdomains and the Workers previews keep the upstream hosts', () => {
     for (const h of ['stare.pub', 'STARE.PUB', 'www.stare.pub', 'idx.stare.pub', 'stare.pub.',
       'main-stare-pub.nick-441.workers.dev', '4f2a9c1e-stare-pub.nick-441.workers.dev',
-      'stare-pub.nick-441.workers.dev']) {
+      'stare-pub.nick-441.workers.dev',
+      'main-preview-stare-pub.nick-441.workers.dev', '4f2a9c1e-preview-stare-pub.nick-441.workers.dev']) {
       assert.ok(isUpstreamHost(h), h);
     }
   });
@@ -72,7 +73,7 @@ describe('which hosts are stare.pub', () => {
       addLinks([{ rel: 'preconnect', href: 'https://idx.stare.pub' }, { rel: 'modulepreload', href: '/x.js' }], doc);
       return added.map((l) => l.rel);
     };
-    for (const h of ['stare.pub', 'main-stare-pub.nick-441.workers.dev', 'mirror.example.org', 'localhost', 'notstare.pub']) {
+    for (const h of ['stare.pub', 'main-preview-stare-pub.nick-441.workers.dev', 'mirror.example.org', 'localhost', 'notstare.pub']) {
       assert.deepEqual(run(h), isUpstreamHost(h) ? ['preconnect', 'modulepreload'] : ['modulepreload'], h);
     }
   });
@@ -195,7 +196,7 @@ describe('what a copy reads', () => {
   });
 
   test('on stare.pub or a preview, mirror.json is never asked for', async () => {
-    for (const origin of ['https://stare.pub', 'https://main-stare-pub.nick-441.workers.dev']) {
+    for (const origin of ['https://stare.pub', 'https://main-preview-stare-pub.nick-441.workers.dev']) {
       const fetch = fakeFetch(200, 'application/json', JSON.stringify(EXAMPLE));
       const s = await loadOn(origin, fetch);
       assert.equal(fetch.calls.length, 0, origin);

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Run the Playwright smoke tests against a deployed site (default: the main preview)"
-#USAGE arg "[url]" help="Base URL of the site to test" default="https://main-stare-pub.nick-441.workers.dev"
+#USAGE arg "[url]" help="Base URL of the site to test" default="https://main-preview-stare-pub.nick-441.workers.dev"
 set -euo pipefail
 
 # Installs the web dependencies (including @playwright/test) and Chromium

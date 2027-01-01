@@ -43,7 +43,15 @@ runs:
       env:
         STARE_BASE_URL: ${{ inputs.url }}
       # A version just uploaded can take a few seconds to answer.
-      run: curl --silent --show-error --fail --output /dev/null --retry 12 --retry-delay 5 --retry-all-errors "$STARE_BASE_URL/"
+      # Cloudflare marks preview URLs noindex; stop if it ever doesn't, so that search
+      # engines don't list a copy of stare.pub.
+      run: |
+        set -euo pipefail
+        headers=$(curl --silent --show-error --fail --output /dev/null --dump-header - --retry 12 --retry-delay 5 --retry-all-errors "$STARE_BASE_URL/")
+        if ! grep -qiE '^x-robots-tag:.*noindex' <<< "$headers"; then
+          echo "::error::$STARE_BASE_URL has no X-Robots-Tag: noindex, so search engines could index it"
+          exit 1
+        fi
 
     # The record of passing input hashes is a small JSON file in the Actions cache,
     # saved under a new key by each run that records and restored by prefix (the

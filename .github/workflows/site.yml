@@ -8,9 +8,15 @@ name: site
 #   triggers sees only Dependabot secrets, and the infrastructure stack doesn't
 #   give it the Workers token.
 # - pushes to main: build and upload a Worker version to the stable `main`
-#   preview alias (https://main-stare-pub.nick-441.workers.dev), and smoke
-#   test that version. release.yml refuses to release a merge commit whose
+#   preview alias (https://main-preview-stare-pub.nick-441.workers.dev), and
+#   smoke test that version. release.yml refuses to release a merge commit whose
 #   run failed, so the smoke test gates releases.
+#
+# Previews are versions of the preview-stare-pub Worker, which serves nothing
+# else, uploaded with wrangler.jsonc under that name (--name).
+# CLOUDFLARE_PREVIEW_API_TOKEN reaches only that Worker. Any branch's workflow
+# can read it, and a token that can upload a version can also deploy it, so
+# nothing here may use a token that reaches the stare-pub Worker, stare.pub's.
 #
 # Every job runs on GitHub-hosted runners. The build needs no secrets (citare is
 # fetched over https), so a pull request from a fork gets the same checks and
@@ -58,11 +64,11 @@ jobs:
         id: preview
         if: github.actor != 'dependabot[bot]'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -o pipefail
-          npx --yes wrangler@4.141.0 versions upload --message "PR #${{ github.event.number }}" | tee wrangler-output.txt
+          npx --yes wrangler@4.156.2 versions upload --name preview-stare-pub --message "PR #${{ github.event.number }}" | tee wrangler-output.txt
           url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev[^[:space:]]*' wrangler-output.txt | head -n1 || true)
           if [ -z "$url" ]; then
             echo "::error::no preview URL found in wrangler versions upload output"
@@ -190,12 +196,12 @@ jobs:
       - name: Upload to the main preview alias
         id: preview
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           RELEASE: ${{ steps.label.outputs.release }}
         run: |
           set -o pipefail
-          npx --yes wrangler@4.141.0 versions upload --preview-alias main --message "$RELEASE" | tee wrangler-output.txt
+          npx --yes wrangler@4.156.2 versions upload --name preview-stare-pub --preview-alias main --message "$RELEASE" | tee wrangler-output.txt
           {
             echo "Uploaded \`$RELEASE\` to the \`main\` preview alias. This is not production; production changes only when the release PR merges."
             echo

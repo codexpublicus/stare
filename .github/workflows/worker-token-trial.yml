@@ -2,8 +2,9 @@ name: worker token trial
 
 # Temporary, run by hand: tries CLOUDFLARE_WORKER_API_TOKEN, a Cloudflare token
 # limited to the stare-pub Worker, which is meant to replace the account-wide
-# CLOUDFLARE_API_TOKEN. site.yml and release.yml still use the old one, so a
-# failed trial leaves nothing to revert.
+# CLOUDFLARE_API_TOKEN. release.yml still uses the old one, so a failed trial
+# leaves nothing to revert. site.yml's previews have a Worker and a token of
+# their own.
 #
 #   gh workflow run worker-token-trial.yml -f command=preview
 #   gh workflow run worker-token-trial.yml -f command=deploy

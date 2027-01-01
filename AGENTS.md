@@ -935,9 +935,9 @@ Gorsuch library is at gorsuch.codexpublicus.org.
 Shared Cloudflare values come from the org's infrastructure stack (Pulumi), not from any
 per-site config. That stack owns stare.pub's zone and DNS, the `stare-pub-idx` R2 bucket and
 `idx.stare.pub` (since 2026-09-27; see codexpublicus/stare#3), the `codex-data` R2 bucket, the
-Workers deploy token and the two Actions secrets that carry it (`CLOUDFLARE_API_TOKEN`,
-`CLOUDFLARE_ACCOUNT_ID`). citare is public and the build fetches it over https, so no deploy
-key is needed. This repo runs no Pulumi of its own.
+Workers deploy tokens, the Actions secrets that carry them, and the `preview-stare-pub`
+Worker that previews are uploaded to. citare is public and the build fetches it over https,
+so no deploy key is needed. This repo runs no Pulumi of its own.
 
 stare.pub has no email of its own. The published contact address is `info@codexpublicus.org`.
 
@@ -969,11 +969,21 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
 - **Pull requests** (`site.yml`, job "Preview PR") run `cargo fmt --check`, clippy with
   `-D warnings`, `cargo test --workspace`, the WASM build, the JS tests and the Astro build,
   then upload a Worker version and keep one updating comment with its preview URL
-  (`https://<version>-stare-pub.nick-441.workers.dev`), then run the Playwright smoke suite
+  (`https://<version>-preview-stare-pub.nick-441.workers.dev`), then run the Playwright smoke suite
   (`web/e2e/`, `.github/actions/smoke-test`) against that URL. Dependabot's PRs stop after
   the build: a workflow Dependabot triggers sees only Dependabot secrets, and the infrastructure
   stack stores no Workers token there, since a dependency bump runs the new version's build
-  scripts and the token can deploy production.
+  scripts.
+- **Previews have a Worker of their own**, `preview-stare-pub`: `wrangler versions upload
+  --name preview-stare-pub` with the same `wrangler.jsonc`. Cloudflare has no role that can
+  upload a version of a Worker and not deploy it, so `CLOUDFLARE_PREVIEW_API_TOKEN`, which any
+  branch's workflow can read, reaches that Worker and nothing else. Nothing deploys the Worker:
+  it has only version and alias URLs, which Cloudflare marks `noindex` (the smoke test's first
+  step checks), and `https://preview-stare-pub.nick-441.workers.dev` serves nothing. A new
+  binding, variable or secret for stare.pub's Worker has to work on this one too: what's in
+  `wrangler.jsonc` does by itself, a secret set outside it doesn't.
+  Never run `wrangler deploy --name preview-stare-pub` with this `wrangler.jsonc`: its `routes`
+  would move stare.pub to the preview Worker, if the token in use may do that.
 - **Which smoke specs a PR runs** (#294): `web/e2e/inputs.js` lists each spec's inputs (the
   files it tests, the WASM, citare's bundle and the reporter map as built, and the live index
   and scans manifests), and `web/e2e/select.mjs` hashes them after the build. A PR skips a
@@ -990,7 +1000,7 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
 - **Pushes to `main`** (`site.yml`, job "Preview main (not production)") run the same checks
   and upload a version to the `main` preview alias (and the `site-wasm` artifact `release.yml`
   deploys),
-  `https://main-stare-pub.nick-441.workers.dev`, and smoke test the uploaded version's own URL.
+  `https://main-preview-stare-pub.nick-441.workers.dev`, and smoke test the uploaded version's own URL.
   A green check on `main` is not a deploy, but a failed smoke test blocks the release, since
   `release.yml` refuses a merge commit whose checks failed.
 - **The release PR** (`release-prepare.yml`, on every push to `main`): git-cliff collects the
@@ -1026,7 +1036,7 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
   `CLOUDFLARE_WORKER_API_TOKEN`, which can deploy the `stare-pub` Worker and nothing else, on
   the newest release's own files: `command=preview` uploads a version to the `token-trial`
   preview alias, `command=deploy` redeploys that release to production unchanged. The secret is
-  in the `production` environment, which admits only `main`. Everything else still uses
+  in the `production` environment, which admits only `main`. `release.yml` still uses
   `CLOUDFLARE_API_TOKEN`. It is not a way to release.
 - **After a release**, the dispatched `release-prepare.yml` closes a release PR with nothing
   left in it, and if the merged `CHANGELOG.md` kept a preview heading that turned out wrong
@@ -1065,7 +1075,7 @@ the infrastructure stack), so CI runs on them without an approval, and `release.
 release PR only from `codexpublicus-yeet[bot]`. Without those values `release-prepare.yml`
 fails; there is no `GITHUB_TOKEN` fallback, and the repo setting "Allow GitHub Actions to
 create and approve pull requests" is off. Wrangler is
-pinned to 4.141.0, git-cliff to 2.14.2, and Actions by commit SHA. `.mise/config.toml` pins
+pinned to 4.156.2 for previews and 4.141.0 for releases, git-cliff to 2.14.2, and Actions by commit SHA. `.mise/config.toml` pins
 wasm-bindgen to the version in `Cargo.lock`: wasm-pack runs whatever `wasm-bindgen` is on PATH
 to check its version, and a global mise shim with no version set fails that check (#156).
 Bump the pin with the lockfile. Locally, `mise run check`,
