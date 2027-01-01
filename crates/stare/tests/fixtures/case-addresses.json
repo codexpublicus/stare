@@ -1,0 +1,52 @@
+{
+  "about": "Where a CAP case file is in its volume's index, as [page, number], or null: read by crates/stare/src/idx.rs (case_address) and web/tests/pagecases.test.js (casePlaces), which must agree (stare#377).",
+  "vectors": [
+    {
+      "name": "3 N.J.L.: a case at its official page, another case's at the scan's, and three at one page",
+      "volume": "3",
+      "lines": [
+        "9,cap,0009-01", "9,cap,0009-02", "51,cap,0051-01",
+        "416,cap,njl/3/0009-02,via=official:njl",
+        "456,cap,njl/3/0048-02,via=official:njl", "456,cap,njl/3/0050-01,via=official:njl", "456,cap,njl/3/0051-01,via=official:njl",
+        "850,cap,njl/3/0416-01,via=official:njl"
+      ],
+      "cases": [
+        ["3", "0416-01", [850, 1]], ["3", "0009-02", [416, 2]], ["3", "0009-01", [9, 1]],
+        ["3", "0048-02", [456, 2]], ["3", "0050-01", [456, 1]], ["3", "0051-01", [456, 3]], ["3", "0416-02", null]
+      ]
+    },
+    {
+      "name": "22 Mass.: an official page that isn't one a citation or an address can name (380z)",
+      "volume": "22",
+      "lines": ["379,cap,0379-01", "380z,cap,mass/22/0379-01,via=official:mass", "381z,cap,mass/22/0381-01,via=official:mass"],
+      "cases": [["22", "0379-01", [379, 1]], ["22", "0381-01", null]]
+    },
+    {
+      "name": "a split volume's folders, where another folder's case can be first at the page",
+      "volume": "138",
+      "lines": [
+        "8,cap,0008-01", "8,cap,138-2/0008-01", "109,cap,138-2/0109-01", "109,cap,a3d/138/0110-01,via=official:a3d",
+        "300,cap,a3d/138-2/0310-01,via=official:a3d", "300,cap,0300-01", "400,cap,0008-02", "401,cap,138-2/0008-02"
+      ],
+      "cases": [
+        ["138", "0008-01", [8, 1]], ["138-2", "0008-01", [8, 1]], ["138", "0110-01", [109, 2]],
+        ["138-2", "0310-01", [300, 1]], ["138", "0008-02", [400, 2]], ["138-2", "0008-02", [401, 2]]
+      ]
+    },
+    {
+      "name": "the volume's own cases before the other volumes' cases, whatever the file's order",
+      "volume": "31",
+      "lines": [
+        "647,cap,neb/128/0790-01,via=cl:5", "647,cap,a2d/31/0650-01,via=official:a2d",
+        "650,cap,a2d/31/0651-01,via=official:a2d", "650,cap,0650-02", "650,cap,0650-03",
+        "660,cap,a2d/31/0661-01,via=official:a2d", "660,cap,0660-01",
+        "899,cap,899-A-01", "899,cap,899-C-01", "xxix,cap,xxix-02"
+      ],
+      "cases": [
+        ["31", "0650-01", [647, 1]], ["31", "0651-01", [650, 1]], ["31", "0650-02", [650, 2]],
+        ["31", "0660-01", [660, 1]], ["31", "0661-01", [660, 2]],
+        ["31", "899-C-01", [899, 2]], ["31", "xxix-02", ["xxix", 2]], ["31", "0790-01", null]
+      ]
+    }
+  ]
+}

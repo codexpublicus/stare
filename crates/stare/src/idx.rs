@@ -726,12 +726,23 @@ pub fn file_seq(case_file: &str) -> u32 {
     }
 }
 
+/// Whether a case's address can name `page`: any number, and a label that doesn't start
+/// with a digit. A citation or an address of `647a` or `1023-24` isn't read as a label, here
+/// or on the site (`pageKey`), so a case officially at `380z` (22 Mass.) is addressed by its
+/// scan's page.
+fn is_addressable(page: &PageKey) -> bool {
+    match page {
+        PageKey::Number(_) => true,
+        PageKey::Label(l) => !l.starts_with(|c: char| c.is_ascii_digit()),
+    }
+}
+
 /// The address the reader opens a CAP case at: its page and its number there, from the
 /// whole of its volume's index (`entries`, every part's, in order). The page is the
 /// case's official one when the index has it, never one read from the file's name, which
 /// is the scan's and can be another case's official page. `volume` is the index file's
 /// and `folder` the case's CAP folder (`138-2` in `138`'s file). None when the index
-/// doesn't list the case.
+/// doesn't list the case, or only at a page no address can name.
 ///
 /// The rule is the site's (`web/public/js/pagecases.js`, `numberedCases`): a case has the
 /// number its file name ends with, unless an earlier case at the page has it, and then the
@@ -743,8 +754,9 @@ pub fn case_address(
     case_file: &str,
 ) -> Option<(PageKey, u32)> {
     let is_case = |e: &Entry| {
-        e.own_case()
-            .is_some_and(|(f, file)| f.unwrap_or(volume) == folder && file == case_file)
+        is_addressable(&e.page)
+            && e.own_case()
+                .is_some_and(|(f, file)| f.unwrap_or(volume) == folder && file == case_file)
     };
     let official = |e: &&Entry| e.via.as_deref().is_some_and(is_official);
     let line = entries
@@ -1211,49 +1223,39 @@ mod tests {
         assert_eq!(write_parts(entries, 4).len(), 1);
     }
 
-    /// 3 N.J.L. (build v2026.11.05.3): the scan has Den v. Green on page 416, officially
-    /// 850, and page 416 is officially Potter v. Potter; three cases are officially at 456.
-    /// web/tests/pagecases.test.js checks the site's numbers on the same lines.
+    /// The vectors web/tests/pagecases.test.js reads too, so the site and the CLI give a case
+    /// one address.
     #[test]
-    fn a_case_file_is_at_its_official_page() {
-        let njl = parse(
-            "9,cap,0009-01\n9,cap,0009-02\n51,cap,0051-01\n\
-             416,cap,njl/3/0009-02,via=official:njl\n\
-             456,cap,njl/3/0048-02,via=official:njl\n\
-             456,cap,njl/3/0050-01,via=official:njl\n\
-             456,cap,njl/3/0051-01,via=official:njl\n\
-             850,cap,njl/3/0416-01,via=official:njl\n",
-        )
-        .entries;
-        let at = |file: &str| case_address(&njl, "3", "3", file).map(|(p, n)| (page_text(&p), n));
-        assert_eq!(at("0416-01"), Some(("850".into(), 1)));
-        assert_eq!(at("0009-02"), Some(("416".into(), 2)));
-        assert_eq!(at("0009-01"), Some(("9".into(), 1)));
-        assert_eq!(at("0048-02"), Some(("456".into(), 2)));
-        assert_eq!(at("0050-01"), Some(("456".into(), 1)));
-        assert_eq!(at("0051-01"), Some(("456".into(), 3)));
-        assert_eq!(at("0416-02"), None);
-    }
-
-    #[test]
-    fn a_case_address_in_a_split_volume_or_beside_other_volumes() {
-        let e = parse(
-            "8,cap,0008-01\n8,cap,138-2/0008-01\n109,cap,138-2/0109-01\n\
-             109,cap,a3d/138/0110-01,via=official:a3d\n200,cap,neb/128/0200-01,via=cl:5\n\
-             899,cap,899-A-01\n899,cap,899-C-01\nxxix,cap,xxix-02\n",
-        )
-        .entries;
-        let at = |folder: &str, file: &str| {
-            case_address(&e, "138", folder, file).map(|(p, n)| (page_text(&p), n))
-        };
-        assert_eq!(at("138", "0008-01"), Some(("8".into(), 1)));
-        assert_eq!(at("138-2", "0008-01"), Some(("8".into(), 1)));
-        // Another folder's case is first at the page.
-        assert_eq!(at("138", "0110-01"), Some(("109".into(), 2)));
-        assert_eq!(at("138", "899-C-01"), Some(("899".into(), 2)));
-        assert_eq!(at("138", "xxix-02"), Some(("xxix".into(), 2)));
-        // Another volume's case isn't at this volume's address.
-        assert_eq!(at("138", "0200-01"), None);
+    fn case_addresses_are_the_sites() {
+        let file: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/case-addresses.json")).unwrap();
+        for v in file["vectors"].as_array().unwrap() {
+            let lines: Vec<&str> = v["lines"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|l| l.as_str().unwrap())
+                .collect();
+            let index = parse(&lines.join("\n"));
+            assert!(index.malformed.is_empty(), "{}", v["name"]);
+            let volume = v["volume"].as_str().unwrap();
+            for case in v["cases"].as_array().unwrap() {
+                let (folder, file) = (case[0].as_str().unwrap(), case[1].as_str().unwrap());
+                let at =
+                    case_address(&index.entries, volume, folder, file).map(
+                        |(page, n)| match page {
+                            PageKey::Number(p) => serde_json::json!([p, n]),
+                            PageKey::Label(l) => serde_json::json!([l, n]),
+                        },
+                    );
+                assert_eq!(
+                    at.unwrap_or(serde_json::Value::Null),
+                    case[2],
+                    "{}: {folder}/{file}",
+                    v["name"]
+                );
+            }
+        }
     }
 
     #[test]

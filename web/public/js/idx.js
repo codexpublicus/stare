@@ -187,11 +187,12 @@ export async function idxEntriesJs(reporter, volume, page, deps = {}) {
 }
 
 /**
- * Every entry of a volume's index file, all its parts, in order (lineEntry's), read in JS;
- * null when the volume has no `.idx.gz`. A missing later part is an error. `deps.onPart` is
- * given each part's entries as it arrives.
+ * A volume's index file read in JS: `{ entries, lost }`, every entry of its parts that
+ * arrived, in order (lineEntry's), and the error of one that didn't (a network error, a
+ * missing or broken file), or null. Null when the volume has no `.idx.gz`; part 0 failing is
+ * an error. `deps.onPart` is given each part's entries as it arrives.
  */
-export async function volumeEntries(reporter, volume, deps = {}) {
+export async function readVolume(reporter, volume, deps = {}) {
   const read = deps.readIdx || readIdx;
   const head = await read(reporter, String(volume), 0);
   if (!head) return null;
@@ -201,24 +202,41 @@ export async function volumeEntries(reporter, volume, deps = {}) {
     deps.onPart?.(entries);
     return entries;
   };
+  let lost = null;
   const start = entriesOf(first.lines);
   const rest = await Promise.all(first.parts.map(async (_, i) => {
-    const bytes = await read(reporter, String(volume), i + 1);
-    if (!bytes) throw new Error(`Missing part ${i + 1} of ${reporter} vol. ${volume}'s index`);
-    return entriesOf(parseIdxText(await idxText(bytes)).lines);
+    try {
+      const bytes = await read(reporter, String(volume), i + 1);
+      if (!bytes) throw new Error(`Missing part ${i + 1} of ${reporter} vol. ${volume}'s index`);
+      return entriesOf(parseIdxText(await idxText(bytes)).lines);
+    } catch (e) {
+      lost ??= e;
+      return [];
+    }
   }));
-  return [start, ...rest].flat();
+  return { entries: [start, ...rest].flat(), lost };
+}
+
+/** readVolume's entries when every part arrived, else its error; null for no `.idx.gz`. */
+export async function volumeEntries(reporter, volume, deps = {}) {
+  const got = await readVolume(reporter, volume, deps);
+  if (got?.lost) throw got.lost;
+  return got && got.entries;
 }
 
 /**
  * The address of the case in `file` of `<reporter>/<folder>.zip`, from its volume's index:
  * casePlaces's first, or null when the index doesn't list it or has no such volume. Throws
- * when the index can't be read. One index file, usually read already, and no WASM.
+ * when the index can't be read, or when a part of it that could list the case can't. One
+ * index file, usually read already, and no WASM.
  */
 export async function placeOfFile(reporter, folder, file, deps = {}) {
   const manifest = deps.manifest || await loadManifest();
   const volume = foldedInto(manifest, reporter, folder) || String(folder);
-  return casePlaces(await volumeEntries(reporter, volume, deps) || [], volume, folder, file)[0] || null;
+  const got = await readVolume(reporter, volume, deps);
+  const [place] = casePlaces(got?.entries || [], volume, folder, file);
+  if (!place && got?.lost) throw got.lost;
+  return place || null;
 }
 
 /**

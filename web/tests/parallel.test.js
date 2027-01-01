@@ -55,7 +55,7 @@ const LINKS = [{ source: 'courtlistener', kind: 'full_text', url: 'https://www.c
 
 // Check `detected` as /check does, with `held` the volumes stare.pub holds and `cases`
 // what a page lookup finds (true, an alias, or null for an index that can't be read).
-async function check(text, detected, { held = [], cases = {} } = {}) {
+async function check(text, detected, { held = [], cases = {}, placeOf = atScanPage } = {}) {
   const checked = await checkCitations(
     detected,
     async (slug, volume) => held.includes(`${slug}/${volume}`),
@@ -65,7 +65,7 @@ async function check(text, detected, { held = [], cases = {} } = {}) {
     },
     reconcile,
     undefined,
-    atScanPage,
+    placeOf,
   );
   const groups = groupCitations(detected, checked);
   const map = new Map(checked.map(c => [c.key, c]));
@@ -92,14 +92,14 @@ describe('a member stare.pub doesn\'t hold', () => {
   test('resolves through the printing it holds, labelled as inferred', async () => {
     const { html, entry } = await check(text, detected, opts);
     assert.match(tagFor(html, '260 N.W. 287'),
-      /^<a class="cite-link" href="#neb\/128\/783" [^>]*data-partner="128 Neb\. 783" title="260 N\.W\. 287\. Reported at 128 Neb\. 783, inferred from the citing text">/);
+      /^<a class="cite-link" href="\/#neb\/128\/783" [^>]*data-partner="128 Neb\. 783" title="260 N\.W\. 287\. Reported at 128 Neb\. 783, inferred from the citing text">/);
     assert.equal(entry('260 N.W. 287').partner, '128 Neb. 783');
     assert.doesNotMatch(html, /courtlistener/, 'not a link-out');
   });
 
   test('a short form to it follows it', async () => {
     const { html } = await check(text, detected, opts);
-    assert.match(tagFor(html, 'Id.'), /href="#neb\/128\/783@790"/);
+    assert.match(tagFor(html, 'Id.'), /href="\/#neb\/128\/783@790"/);
   });
 
   test('is one sidebar entry with the held printing first, and counts as a hit', async () => {
@@ -134,7 +134,7 @@ describe('a reprint page CAP redacted in a volume stare.pub holds', () => {
   test('resolves through its partner, not as a miss', async () => {
     const { html, groups } = await check(text, [pa, a2d],
       { held: ['pa-super/150', 'a2d/31'], cases: { 'pa-super/150/1': true } });
-    assert.match(tagFor(html, '31 A.2d 650'), /href="#pa-super\/150\/1"[^>]*title="31 A\.2d 650\. Reported at 150 Pa\. Super\. 1, inferred from the citing text"/);
+    assert.match(tagFor(html, '31 A.2d 650'), /href="\/#pa-super\/150\/1"[^>]*title="31 A\.2d 650\. Reported at 150 Pa\. Super\. 1, inferred from the citing text"/);
     assert.doesNotMatch(html, /No case found/);
     assert.equal(groups.length, 1);
   });
@@ -176,7 +176,7 @@ describe('members that open different cases', () => {
     assert.deepEqual(listed, ['345 Pa. 1', '31 A.2d 650', '99 N.W. 1']);
     assert.deepEqual(groups.map(g => g.category), ['review', 'review', 'elsewhere']);
     assert.match(tagFor(html, '345 Pa. 1'),
-      /^<a class="cite-link cite-review" href="#pa\/345\/1"[^>]*title="345 Pa\. 1\. Cited in parallel with 31 A\.2d 650, which opens a different case; needs review"/);
+      /^<a class="cite-link cite-review" href="\/#pa\/345\/1"[^>]*title="345 Pa\. 1\. Cited in parallel with 31 A\.2d 650, which opens a different case; needs review"/);
     assert.match(citedGroupHtml(groups[1], () => '#'),
       /<span class="cited-lookup cited-review">Cited in parallel with 345 Pa\. 1, which opens a different case; needs review<\/span>/);
     assert.equal(checked.length, 3);
@@ -214,8 +214,24 @@ describe('a page several decisions start on', () => {
     assert.equal(groups[0].primary.raw, '128 Neb. 783');
     // It opens the Nebraska case, through the alias that names it, with that alias's label.
     assert.match(tagFor(html, '260 N.W. 287'),
-      /^<a class="cite-link" href="#neb\/128\/783" [^>]*data-via="cl:8077312" title="260 N\.W\. 287\. Resolved through CourtListener&#39;s citation metadata"/);
-    assert.match(tagFor(html, 'Id.'), /href="#neb\/128\/783@790"/);
+      /^<a class="cite-link" href="\/#neb\/128\/783" [^>]*data-via="cl:8077312" title="260 N\.W\. 287\. Resolved through CourtListener&#39;s citation metadata"/);
+    assert.match(tagFor(html, 'Id.'), /href="\/#neb\/128\/783@790"/);
+  });
+
+  test('the case the run names links to its official page, not the page in its file name', async () => {
+    const text = 'Pettegrew v. Pettegrew, 128 Neb. 790, 260 N.W. 287 (1935).';
+    const neb = cite(text, '128 Neb. 790', { ...NEB, page: '790' });
+    const nw = cite(text, '260 N.W. 287', { ...NW, parallelTo: '128 Neb. 790' });
+    const atNeb = pageResult([{ ...alias('neb', '128', '0783-01'), page: '790', via: 'official:neb' }], 'neb', 128, '790');
+    const atNw = pageResult(
+      [alias('iowa', '219', '0500-01', 1), alias('neb', '128', '0783-01', 8077312)], 'n-w', 260, '287');
+    const asked = [];
+    const { html } = await check(text, [neb, nw], {
+      held: ['neb/128', 'n-w/260'], cases: { 'neb/128/790': atNeb, 'n-w/260/287': atNw },
+      placeOf: async (...file) => { asked.push(file.join('/')); return { page: 790, seq: 1, first: true }; },
+    });
+    assert.ok(asked.includes('neb/128/0783-01'));
+    assert.match(tagFor(html, '260 N.W. 287'), /href="\/#neb\/128\/790"/);
   });
 
   test('the official page\'s second decision, when it is the one the run shares', async () => {
@@ -229,7 +245,7 @@ describe('a page several decisions start on', () => {
     assert.equal(entry('163 Md. 481').conflicts, undefined);
     assert.equal(entry('163 Md. 481').seq, 2);
     assert.equal(groups.length, 1);
-    assert.match(tagFor(html, '163 Md. 481'), /^<a class="cite-link" href="#md\/163\/481-02"/);
+    assert.match(tagFor(html, '163 Md. 481'), /^<a class="cite-link" href="\/#md\/163\/481-02"/);
     assert.match(citedGroupHtml(groups[0], (c) => `#${c.slug}/${c.volume}/${c.page}`), /Also cited as 163 A\. 183/);
   });
 

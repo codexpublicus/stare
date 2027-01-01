@@ -101,6 +101,66 @@ describe('casePlaces', () => {
   });
 });
 
+// The vectors crates/stare/src/idx.rs reads too, so the site and the CLI give a case one address.
+describe('case addresses, shared with the CLI', () => {
+  const { vectors } = JSON.parse(readFileSync(new URL('../../crates/stare/tests/fixtures/case-addresses.json', import.meta.url), 'utf8'));
+  for (const v of vectors) {
+    test(v.name, () => {
+      const entries = entriesOf(v.lines.join('\n'));
+      for (const [folder, file, want] of v.cases) {
+        const [p] = casePlaces(entries, v.volume, folder, file);
+        assert.deepEqual(p ? [p.page, p.seq] : null, want, `${folder}/${file}`);
+        if (!p) continue;
+        const only = folder !== v.volume;
+        const back = pickNumbered(numberedCases(at(entries, p.page), folder, only), p.seq);
+        assert.deepEqual([back.folder, back.file], [folder, file]);
+      }
+    });
+  }
+});
+
+// a3d/138-2's cases are in a3d/138.idx.gz; 8-01 is a case of each folder, with its own span.
+const SPLIT = '8,cap,0008-01,zip=1:2:8\n8,cap,138-2/0008-01,zip=7:2:8\n300,cap,0300-01,zip=3:2:8\n'
+  + '300,cap,a3d/138-2/0310-01,via=official:a3d,zip=9:2:8\n';
+const splitManifest = () => normalizeManifest({
+  format: 2, idx: 1, reporters: { a3d: ['138', '138-2'] }, parts: { a3d: { 138: [{ volume: '138', first: 1, last: 300 }, { volume: '138-2', first: 1, last: 400 }] } },
+});
+
+describe('a folder folded into its number\'s index file', () => {
+  const log = [];
+  const deps = {
+    ...reader('', log),
+    manifest: splitManifest(),
+    readIdx: async (r, v) => { log.push(`idx ${r}/${v}`); return v === '138' ? bytes(SPLIT) : null; },
+  };
+  test('resolveFile opens the folder\'s own case, at its official page', async () => {
+    const r = await resolveFile('a3d', '138-2', '0310-01', () => {}, deps);
+    assert.deepEqual([r.volume, r.caseFile, r.page, r.seq, r.allCases, r.caseData.name], ['138-2', '0310-01', 300, 1, ['0310-01'], 'case at 9']);
+    const same = await resolveFile('a3d', '138-2', '0008-01', () => {}, deps);
+    assert.deepEqual([same.volume, same.caseData.name], ['138-2', 'case at 7']);
+  });
+
+  test('placeOfFile reads the number\'s file', async () => {
+    const p = await placeOfFile('a3d', '138-2', '0310-01', deps);
+    assert.deepEqual([p.page, p.seq], [300, 1]);
+  });
+
+  test('a card\'s snippet reads the folder\'s case', async () => {
+    const spans = [];
+    const volumes = [];
+    for (const route of ['a3d/138-2/300', 'a3d/138-2/8', 'a3d/138/8']) {
+      const read = await caseReader(route, {
+        manifest: splitManifest(),
+        idxEntries: async (r, v, page) => { volumes.push(v); return v === '138' ? at(entriesOf(SPLIT), page) : null; },
+        readSpan: async (url, span) => { spans.push([url.replace(/^.*\/cap\//, ''), span.offset]); return { text: '{}' }; },
+      });
+      await read();
+    }
+    assert.deepEqual(volumes, ['138', '138', '138']);
+    assert.deepEqual(spans, [['a3d/138-2.zip', 9], ['a3d/138-2.zip', 7], ['a3d/138.zip', 1]]);
+  });
+});
+
 describe('the index file in JS', () => {
   const readIdx = async (r, v, part) => (`${r}/${v}/${part}` === 'njl/3/0' ? bytes(NJL) : null);
   test("a volume's case files include those only at an official page, for the arrows", async () => {
@@ -197,6 +257,57 @@ describe('resolveFile', () => {
     const timeout = new Promise((_, reject) => { setTimeout(() => reject(new Error('the case waited for part 1')), 1000).unref(); });
     const r = await Promise.race([resolveFile('njl', '3', '0653-01', noStatus, deps), timeout]);
     assert.deepEqual([r.page, r.seq], [900, 1]);
+  });
+
+  // us/535 is in three files; `bad` of them fail, in each way one can.
+  const partial = (bad, how) => ({
+    ...reader(),
+    readIdx: async (r, v, part) => {
+      if (bad.includes(part)) return how();
+      return bytes(['#parts,900,1000\n1,cap,0001-01,zip=5:6:8\n700,cap,0700-01,zip=6:6:8\n',
+        '900,cap,njl/3/0700-01,via=official:njl,zip=6:6:8\n', '1000,cap,1000-01,zip=8:6:8\n'][part]);
+    },
+  });
+  const FAILS = {
+    'a network error': async () => { throw new TypeError('fetch failed'); },
+    'a missing file': async () => null,
+    'bytes that are not gzip': async () => new Uint8Array([0x1f, 0x8b, 1, 2, 3]),
+  };
+  for (const [name, how] of Object.entries(FAILS)) {
+    test(`a later index part lost to ${name} leaves the cases the others list`, async () => {
+      const r = await resolveFile('njl', '3', '0001-01', noStatus, partial([1, 2], how));
+      assert.deepEqual([r.caseFile, r.page, r.seq, r.caseData.name], ['0001-01', 1, 1, 'case at 5']);
+      const later = await resolveFile('njl', '3', '1000-01', noStatus, partial([1], how));
+      assert.deepEqual([later.caseFile, later.page], ['1000-01', 1000]);
+      // Its official page is in the lost part: it opens where the scan has it.
+      const scan = await resolveFile('njl', '3', '0700-01', noStatus, partial([1], how));
+      assert.deepEqual([scan.caseFile, scan.page, scan.alias], ['0700-01', 700, null]);
+      // Not in the parts that came: the index may still list it, so it's not "not listed".
+      await assert.rejects(resolveFile('njl', '3', '1000-01', noStatus, partial([2], how)), /Couldn't reach the server/);
+      const deps = partial([1], how);
+      assert.equal((await placeOfFile('njl', '3', '1000-01', deps)).page, 1000);
+      await assert.rejects(placeOfFile('njl', '3', '0950-01', deps));
+    });
+  }
+
+  test('a build without the unified index opens the file named or nothing', async () => {
+    const old = (allCases, volume = '3') => ({
+      ...reader(), manifest: normalizeManifest({ format: 2, reporters: { njl: ['3'] } }),
+      locateCases: async () => ({ volume, allCases }),
+    });
+    const no = /index doesn't list the case this link names/;
+    await assert.rejects(resolveFile('njl', '3', '0416-02', noStatus, old(['0416-01'])), no);
+    await assert.rejects(resolveFile('njl', '3', '0416-01', noStatus, old(['0416-01'], '3-2')), no);
+    // The file named is there: its zip is asked for.
+    const real = globalThis.fetch;
+    const asked = [];
+    globalThis.fetch = async (url) => { asked.push(new URL(url).pathname); throw new TypeError('offline'); };
+    try {
+      await assert.rejects(resolveFile('njl', '3', '0416-01', noStatus, old(['0416-01'])), /Couldn't reach the server/);
+    } finally {
+      globalThis.fetch = real;
+    }
+    assert.ok(asked.some((p) => p.endsWith('/njl/3.zip')), asked.join());
   });
 
   test("an index that can't be reached says that instead", async () => {

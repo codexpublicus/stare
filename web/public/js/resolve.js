@@ -2,7 +2,7 @@ import { cacheGet, cacheSet, fetchCached, fetchCachedText } from './cache.js';
 import { indexUrl, zipUrl } from './sources.js';
 import { hasFeature, requireFeature } from './mirror.js';
 import { ClRecordError, fetchClRecord } from './cl.js';
-import { idxEntries, idxZipHint, readIdx, volumeCaseFiles, volumeEntries } from './idx.js';
+import { idxEntries, idxZipHint, readIdx, readVolume, volumeCaseFiles } from './idx.js';
 import {
   citedSlug, foldedInto, hasIdx, indexPath, isVolumeKey, loadManifest, volumeCandidates,
 } from './manifest.js';
@@ -256,7 +256,7 @@ const filesAsCases = (files, folder) => files.map((file) => ({
  * makes the requests resolve() does and doesn't wait for the WASM, or for a split volume's
  * later parts, to start the case's.
  *
- * `deps` ({ manifest, readIdx, readSpan, wasm }) are injectable for tests.
+ * `deps` ({ manifest, readIdx, readSpan, wasm, locateCases }) are injectable for tests.
  */
 export async function resolveFile(reporter, folder, file, onStatus, deps = {}) {
   onStatus('Loading...');
@@ -266,7 +266,7 @@ export async function resolveFile(reporter, folder, file, onStatus, deps = {}) {
   if (hasIdx(manifest)) {
     onStatus('Fetching index...');
     const volume = foldedInto(manifest, reporter, cited) || cited;
-    let entries;
+    let index;
     try {
       // Every line of a file has its span, so the case starts on the first part that has one.
       let started = false;
@@ -277,12 +277,16 @@ export async function resolveFile(reporter, folder, file, onStatus, deps = {}) {
         started = true;
         (deps.readSpan || fetchSpanText)(reporter, cited, parseSpan(line.zip)).catch(() => {});
       };
-      entries = await volumeEntries(reporter, volume, { ...deps, onPart });
+      index = await readVolume(reporter, volume, { ...deps, onPart });
     } catch {
       throw new Error(`Couldn't reach the server. Check your connection and try again.`);
     }
-    if (entries) {
-      const places = casePlaces(entries, volume, cited, file);
+    if (index) {
+      // A later part that didn't come costs only the cases it alone lists. A case listed in
+      // the others opens where they have it: no other case is officially at a page with its
+      // line, and the official page's line, when it's in the lost part, adds only an address.
+      const places = casePlaces(index.entries, volume, cited, file);
+      if (!places.length && index.lost) throw new Error(`Couldn't reach the server. Check your connection and try again.`);
       if (!places.length) throw new NotListedError();
       const [at] = places;
       const there = numberedCases(at.entries, cited, volume !== cited);
@@ -295,11 +299,11 @@ export async function resolveFile(reporter, folder, file, onStatus, deps = {}) {
   }
   // A build, or a volume, from before the unified index, which knew no official pages.
   const page = filePage(file);
-  const { volume, allCases } = await locateCases(reporter, cited, page, onStatus);
+  const { volume, allCases } = await (deps.locateCases || locateCases)(reporter, cited, page, onStatus);
   const cases = filesAsCases(allCases, volume);
   const pick = volume === cited && cases.find((c) => c.file === file);
   if (!pick) throw new NotListedError();
-  return { ...await resolveCap(reporter, cited, page, cases, pick, onStatus), places: [{ page, seq: pick.seq, via: null }] };
+  return { ...await resolveCap(reporter, cited, page, cases, pick, onStatus, deps), places: [{ page, seq: pick.seq, first: pick === cases[0], via: null }] };
 }
 
 class NotListedError extends Error {
@@ -404,7 +408,7 @@ async function resolveCap(reporter, volume, page, cases, at, onStatus, deps = {}
   if (!zipData) {
     try {
       zipData = await fetchZip(reporter, volume);
-    } catch (e) {
+    } catch {
       throw new Error(`Couldn't reach the server. Check your connection and try again.`);
     }
   }

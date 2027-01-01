@@ -736,3 +736,127 @@ async fn reader_urls_open_a_case_at_its_official_page() {
     );
     client.cancel().await.unwrap();
 }
+
+/// The mirror as build `version`, its manifest changed by `change`, serving `files` of the
+/// a2d 31 index.
+fn a2d_build(version: &str, files: &[(&str, &str)], change: impl Fn(&mut Value)) -> common::Mirror {
+    let m = common::mirror_at(version);
+    let root = m.index();
+    let v = root.join("v").join(version);
+    for (name, text) in files {
+        std::fs::write(v.join("a2d").join(name), stare::idx::gzip(text)).unwrap();
+    }
+    for path in [root.join("manifest.json"), v.join("manifest.json")] {
+        let mut manifest = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        change(&mut manifest);
+        std::fs::write(&path, serde_json::to_vec(&manifest).unwrap()).unwrap();
+    }
+    m
+}
+
+/// The first case's `reader_url` for a citation.
+async fn reader_url_of(client: &RunningService<RoleClient, ()>, citation: &str) -> Value {
+    let tools = client.list_all_tools().await.unwrap();
+    let r = call(client, "resolve_citation", json!({"citation": citation})).await;
+    let v = structured(&tools, "resolve_citation", &r);
+    let case = &v["cases"][0];
+    assert!(case["case_ref"].is_string(), "{v:#}");
+    case["reader_url"].clone()
+}
+
+/// A split volume's index is in several files, and a case's official page can be in a later
+/// one than its scan's page.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reader_url_comes_from_every_part_of_the_index() {
+    let m = a2d_build(
+        "v2026.10.18",
+        &[
+            (
+                "31.idx.gz",
+                "#parts,900\n647,cap,0647-01\n657,cap,0657-01\n",
+            ),
+            ("31.1.idx.gz", "900,cap,a2d/31/0647-01,via=official:a2d\n"),
+        ],
+        |_| {},
+    );
+    let client = connect(options(&m)).await;
+    assert_eq!(
+        reader_url_of(&client, "31 A.2d 647").await,
+        "https://stare.pub/#a2d/31/900-01"
+    );
+    client.cancel().await.unwrap();
+}
+
+/// A case its volume's index doesn't list has no address: the one made from its file's name
+/// could open another case.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_case_the_index_does_not_list_has_no_reader_url() {
+    let m = a2d_build("v2026.10.17", &[("31.idx.gz", "647,cap,0657-01\n")], |_| {});
+    let client = connect(options(&m)).await;
+    // n-w 260's alias names a2d/31/0647-01, which a2d 31 doesn't list.
+    assert_eq!(reader_url_of(&client, "260 N.W. 287").await, Value::Null);
+    client.cancel().await.unwrap();
+}
+
+/// A build from before the unified index has no official pages: the address is the one in
+/// the file's name, as it was.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_build_without_the_unified_index_keeps_the_file_name_address() {
+    let m = a2d_build("v2026.10.16", &[], |manifest| {
+        manifest.as_object_mut().unwrap().remove("idx");
+    });
+    let built = stare::index::build(&[("0647-01", 647)]);
+    std::fs::write(m.index().join("v/v2026.10.16/a2d/31.bin"), built.bin).unwrap();
+    let client = connect(options(&m)).await;
+    assert_eq!(
+        reader_url_of(&client, "31 A.2d 647").await,
+        "https://stare.pub/#a2d/31/647-01"
+    );
+    client.cancel().await.unwrap();
+}
+
+/// `31-2`'s cases are in 31's index file, its official pages too, and only they answer a
+/// citation that names the folder.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folded_folders_official_page_is_its_own() {
+    let m = a2d_build(
+        "v2026.10.15",
+        &[(
+            "31.idx.gz",
+            "900,cap,0657-01\n900,cap,a2d/31-2/0647-01,via=official:a2d\n",
+        )],
+        |manifest| {
+            manifest["reporters"]["a2d"] = json!(["31", "31-2"]);
+            manifest["parts"] = json!({"a2d": {"31": [
+                {"volume": "31", "first_page": 647, "last_page": 900},
+                {"volume": "31-2", "first_page": 900, "last_page": 900}
+            ]}});
+        },
+    );
+    let cap = m.data().join("a2d");
+    std::fs::copy(cap.join("31.zip"), cap.join("31-2.zip")).unwrap();
+    std::fs::write(
+        m.index().join("v/v2026.10.15/n-w/260.idx.gz"),
+        stare::idx::gzip("287,cap,a2d/31-2/0647-01,via=cl:8077312\n"),
+    )
+    .unwrap();
+    let src =
+        stare_cli::engine::Sources::new(m.index().to_str().unwrap(), m.data().to_str().unwrap());
+    let page = stare::index::PageKey::Number(900);
+    let files = |volume: &str| -> Vec<String> {
+        stare_cli::engine::resolve::idx_entries(&src, "a2d", volume, &page)
+            .unwrap()
+            .unwrap()
+            .iter()
+            .map(|e| e.own_case().unwrap().1.to_string())
+            .collect()
+    };
+    assert_eq!(files("31-2"), ["0647-01"]);
+    assert_eq!(files("31"), ["0657-01", "0647-01"]);
+    let client = connect(options(&m)).await;
+    assert_eq!(
+        reader_url_of(&client, "260 N.W. 287").await,
+        "https://stare.pub/#a2d/31-2/900-01"
+    );
+    client.cancel().await.unwrap();
+}
