@@ -1,5 +1,5 @@
 // Parses the CHANGELOG.md that git-cliff writes from cliff.toml into plain data
-// for /about's "What's new". Only the shapes cliff.toml emits are recognized:
+// for /updates, its feed and the latest release on /about. Only the shapes cliff.toml emits are recognized:
 //
 //   ## v2026.09.30.1 - 2026-09-30
 //   ## Unreleased

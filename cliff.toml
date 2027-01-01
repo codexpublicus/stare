@@ -1,7 +1,7 @@
 # git-cliff config for stare.pub site releases (vYYYY.MM.DD.N CalVer tags).
 #
 # Used by release-prepare.yml (the release PR's CHANGELOG.md), release.yml (the
-# GitHub Release notes and the /about "What's new" build) and by hand:
+# GitHub Release notes and the /updates page's build) and by hand:
 #
 #   scripts/cliff --unreleased --tag "$(node scripts/calver.mjs)"
 #

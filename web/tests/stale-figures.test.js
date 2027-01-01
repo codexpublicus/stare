@@ -5,8 +5,7 @@
 // meta description, a JSON-LD string, a line of llms.txt), and fails on such a figure
 // in a block that doesn't name CAP, or that names CourtListener too.
 //
-// Release notes (/updates, the feed, /about's "What's new") are dated records of
-// what changed and are left out.
+// Release notes (/updates, the feed) are dated records of what changed and are left out.
 //
 // Skipped without web/dist, unless STARE_REQUIRE_DIST is set, as build-web sets it
 // after the build.
