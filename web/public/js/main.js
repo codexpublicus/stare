@@ -489,7 +489,7 @@ async function showResolved(result, pin, cite, load, fromText = null) {
   // done/error transition.
   let citationStatusHandle = null;
 
-  renderMultiNotice(multiEl, result.allCases, result.caseFile, switchSafely);
+  renderMultiNotice(multiEl, result.allCases, result.caseFile, switchSafely, caseLink);
   statusBar.classList.add('hidden');
   const shown = showCase(result.caseFile, result.caseData, result);
   focusCaseTitle();
@@ -597,6 +597,14 @@ async function showResolved(result, pin, cite, load, fromText = null) {
     }
   }
 
+  // The address of one of the page's cases, for the notice's links; a decision id's records
+  // have none.
+  function caseLink(caseFile) {
+    if (result.decision) return '#';
+    const seq = result.cases?.find((c) => c.file === caseFile)?.seq ?? result.allCases.indexOf(caseFile) + 1;
+    return `/${caseHash(result.reporter, result.volume, result.page, seq)}`;
+  }
+
   // switchCase from the multi-case notice's links, with a failure said over the reader.
   function switchSafely(caseFile) {
     return switchCase(caseFile).catch((e) => {
@@ -646,7 +654,7 @@ async function showResolved(result, pin, cite, load, fromText = null) {
     updateTopbar(caseData);
     updatePrevNext(result, caseFile);
     aliasEl.innerHTML = aliasNoteHtml(alias);
-    renderMultiNotice(multiEl, result.allCases, caseFile, switchSafely);
+    renderMultiNotice(multiEl, result.allCases, caseFile, switchSafely, caseLink);
     resetPageViews();
     showCase(caseFile, caseData, shownResult);
     goToPage(null);

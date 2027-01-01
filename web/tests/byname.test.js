@@ -86,7 +86,7 @@ describe('a page several cases start on, picked by the citing text\'s case name'
     assert.equal(entry('808 A.2d 1132').via, 'cl:7899673');
     assert.equal(groups.length, 1);
     assert.match(tagFor(html, '261 Conn. 941'),
-      /^<a class="cite-link" href="#conn\/261\/941-02" [^>]*data-by-name="2" title="261 Conn\. 941\. Matched by case name among the 2 cases its parallel citations share"/);
+      /^<a class="cite-link" href="\/#conn\/261\/941-02" [^>]*data-by-name="2" title="261 Conn\. 941\. Matched by case name among the 2 cases its parallel citations share"/);
     assert.match(citedGroupHtml(groups[0], href),
       /<span class="cited-lookup cited-by-name">Matched by case name among the 2 cases its parallel citations share<\/span>/);
   });
@@ -97,7 +97,7 @@ describe('a page several cases start on, picked by the citing text\'s case name'
     const { html, entry } = await check(text, [conn]);
     assert.equal(entry('261 Conn. 941').seq, 3);
     assert.equal(byNameLabel(entry('261 Conn. 941')), 'Matched by case name among the 3 cases on this page');
-    assert.match(tagFor(html, '261 Conn. 941'), /href="#conn\/261\/941-03"/);
+    assert.match(tagFor(html, '261 Conn. 941'), /href="\/#conn\/261\/941-03"/);
   });
 
   test('the page\'s first case, matched by name, keeps its link and says why', async () => {
@@ -105,7 +105,7 @@ describe('a page several cases start on, picked by the citing text\'s case name'
     const conn = cite(text, '261 Conn. 941', { slug: 'conn', volume: 261, page: '941', reporter: 'Conn.', caseName: 'Marshall v. Marshall' });
     const { html, entry } = await check(text, [conn]);
     assert.equal(entry('261 Conn. 941').seq, null);
-    assert.match(tagFor(html, '261 Conn. 941'), /href="#conn\/261\/941" [^>]*data-by-name="3"/);
+    assert.match(tagFor(html, '261 Conn. 941'), /href="\/#conn\/261\/941" [^>]*data-by-name="3"/);
   });
 
   test('no clear match, another year, a failed read or no name: the page\'s first, as before', async () => {
@@ -119,7 +119,7 @@ describe('a page several cases start on, picked by the citing text\'s case name'
       const conn = cite(text, '261 Conn. 941', { slug: 'conn', volume: 261, page: '941', reporter: 'Conn.', ...fields });
       const { html, entry } = await check(text, [conn], readNames);
       assert.equal(entry('261 Conn. 941').byName, undefined, JSON.stringify(fields));
-      assert.match(tagFor(html, '261 Conn. 941'), /href="#conn\/261\/941" (?![^>]*data-by-name)/);
+      assert.match(tagFor(html, '261 Conn. 941'), /href="\/#conn\/261\/941" (?![^>]*data-by-name)/);
     }
   });
 
@@ -133,7 +133,7 @@ describe('a page several cases start on, picked by the citing text\'s case name'
     assert.deepEqual(entry('261 Conn. 941').byName, { among: 3, shared: false });
     assert.equal(entry('999 A.2d 1').partner, '261 Conn. 941');
     assert.equal(entry('999 A.2d 1').seq, 2);
-    assert.match(tagFor(html, 'Id.'), /href="#conn\/261\/941-02"/);
+    assert.match(tagFor(html, 'Id.'), /href="\/#conn\/261\/941-02"/);
     assert.equal(groups.length, 1);
   });
 });
@@ -208,8 +208,8 @@ describe('a run whose shared cases miss the name, decided on the official page (
     assert.equal(entry('102 S. Ct. 1612').via, 'cl:9037656');
     assert.equal(entry('71 L. Ed. 2d 848').via, null);
     assert.equal(groups.length, 1);
-    assert.match(tagFor(html, '455 U.S. 989'), /^<a class="cite-link" href="#us\/455\/989-02" [^>]*data-by-name="12"/);
-    assert.match(tagFor(html, '71 L. Ed. 2d 848'), /href="#us\/455\/989-02"/);
+    assert.match(tagFor(html, '455 U.S. 989'), /^<a class="cite-link" href="\/#us\/455\/989-02" [^>]*data-by-name="12"/);
+    assert.match(tagFor(html, '71 L. Ed. 2d 848'), /href="\/#us\/455\/989-02"/);
     assert.match(citedGroupHtml(groups[0], href), /<span class="cited-lookup cited-by-name">Matched by case name among the 12 cases on the official page, 455 U\.S\. 989; [^<]*<\/span>/);
   });
 
@@ -297,8 +297,8 @@ describe('a run sharing one case the name clearly isn\'t, decided on the officia
     assert.equal(entry('119 S. Ct. 1116').via, 'cl:9183938');
     assert.equal(entry('143 L. Ed. 2d 111').via, null);
     assert.equal(groups.length, 1);
-    assert.match(tagFor(html, '525 U.S. 1179'), /^<a class="cite-link" href="#us\/525\/1179-03" [^>]*data-by-name="15"/);
-    assert.match(tagFor(html, '143 L. Ed. 2d 111'), /href="#us\/525\/1179-03"/);
+    assert.match(tagFor(html, '525 U.S. 1179'), /^<a class="cite-link" href="\/#us\/525\/1179-03" [^>]*data-by-name="15"/);
+    assert.match(tagFor(html, '143 L. Ed. 2d 111'), /href="\/#us\/525\/1179-03"/);
     assert.match(citedGroupHtml(groups[0], href), /<span class="cited-lookup cited-by-name">Matched by case name among the 15 cases on the official page, 525 U\.S\. 1179; the case its parallel citations share doesn&#39;t fit the name<\/span>/);
   });
 

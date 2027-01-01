@@ -352,6 +352,8 @@ describe('rowHtml', () => {
     assert.match(html, /target="_blank" rel="noopener"/);
     assert.match(html, /title="a &quot;note&quot;"/);
     assert.match(html, /<span class="alt-source" title="CourtListener">CourtListener<\/span>/);
+    // From the root, so a new tab opened on a permanent address's page shows this case.
+    assert.match(rowHtml({ label: '1 A. 1', source: 'cap', href: '#a/1/1-01' }), /href="\/#a\/1\/1-01"/);
     assert.match(rowHtml({ label: '1 X 1', source: 'none', href: null }), /<span class="alt-text">1 X 1<\/span>/);
   });
 

@@ -179,6 +179,6 @@ describe('the reader, with a page check that fails', () => {
 
   test('still links a citation the index answers (.bin)', async () => {
     const html = await render(binDeps((n, v) => v === '101'));
-    assert.match(html, /<a class="cite-link" href="#a3d\/138\/8"[^>]*>138 A\.3d 8<\/a>/, html);
+    assert.match(html, /<a class="cite-link" href="\/#a3d\/138\/8"[^>]*>138 A\.3d 8<\/a>/, html);
   });
 });

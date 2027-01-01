@@ -23,7 +23,7 @@ const EXTERNAL = {
 };
 
 const linkFor = (raw) =>
-  `<a class="cite-link" href="#us/123/456" data-slug="us" data-volume="123" data-page="456" title="${raw}">${raw}</a>`;
+  `<a class="cite-link" href="/#us/123/456" data-slug="us" data-volume="123" data-page="456" title="${raw}">${raw}</a>`;
 const unresolvedFor = (raw) => `<span class="cite-unresolved" title="Not yet indexed">${raw}</span>`;
 
 // Occurrences in the shape processCitations reports per opinion: code point
@@ -45,7 +45,7 @@ function legacyHighlight(escapedText, citationMap) {
         `<a class="cite-link cite-external" href="${info.externalUrl}" target="_blank" rel="noopener noreferrer" title="View on external site">${raw}</a>`);
     } else if (info.resolvable) {
       result = result.replace(re,
-        `<a class="cite-link" href="#${info.slug}/${info.volume}/${info.page}" data-slug="${info.slug}" data-volume="${info.volume}" data-page="${info.page}" title="${raw}">${raw}</a>`);
+        `<a class="cite-link" href="/#${info.slug}/${info.volume}/${info.page}" data-slug="${info.slug}" data-volume="${info.volume}" data-page="${info.page}" title="${raw}">${raw}</a>`);
     } else {
       result = result.replace(re, `<span class="cite-unresolved" title="Not yet indexed">${raw}</span>`);
     }

@@ -389,11 +389,15 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/** One row's list item. */
+/**
+ * One row's list item. A link to one of stare.pub's cases is from the root, as the links in
+ * the text are, so a new tab opened from a permanent address's page shows that case.
+ */
 export function rowHtml(row) {
+  const href = row.href?.startsWith('#') ? `/${row.href}` : row.href;
   const title = row.note ? ` title="${esc(row.note)}"` : '';
-  const label = row.href
-    ? `<a class="alt-link" href="${esc(row.href)}"${row.external ? ' target="_blank" rel="noopener"' : ''}${title}>${esc(row.label)}</a>`
+  const label = href
+    ? `<a class="alt-link" href="${esc(href)}"${row.external ? ' target="_blank" rel="noopener"' : ''}${title}>${esc(row.label)}</a>`
     : `<span class="alt-text"${title}>${esc(row.label)}</span>`;
   const sourceTitle = SOURCE_TITLE[row.source] ? ` title="${esc(SOURCE_TITLE[row.source])}"` : '';
   return `<li class="alt-item alt-${row.source}">${label} <span class="alt-source"${sourceTitle}>${esc(SOURCE_LABEL[row.source] || '')}</span></li>`;
@@ -436,6 +440,13 @@ export function fillAltSources(el, found) {
   if (!status || !list) return null;
   const rows = found?.rows || [];
   list.innerHTML = rows.map(rowHtml).join('');
+  // A plain click moves the page to the case without loading it again, as a hash does.
+  list.onclick = (e) => {
+    const href = e.target.closest?.('a')?.getAttribute('href');
+    if (!href?.startsWith('/#') || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    window.location.hash = href.slice(1);
+  };
   let text = '';
   if (!found) text = ALT_FAILED;
   else if (found.aliasesFailed) text = rows.length ? ALT_PARTIAL : ALT_FAILED;

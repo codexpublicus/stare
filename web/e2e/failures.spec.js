@@ -187,7 +187,7 @@ test.describe('the rest of the reader (#271)', () => {
     let fail = true;
     await page.route(/^https:\/\/data\.stare\.pub\/cap\/va\/164\.zip$/, (route) => (fail ? route.abort('connectionreset') : route.continue()));
     await page.goto(CASE);
-    const link = page.locator('#reader a.cite-link[href^="#va/164/"]').first();
+    const link = page.locator('#reader a.cite-link[href^="/#va/164/"]').first();
     await expect(link).toBeVisible();
     await link.hover();
     const tip = page.locator('.cite-tooltip');

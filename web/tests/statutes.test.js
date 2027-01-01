@@ -173,7 +173,7 @@ describe('a case missing from a volume stare.pub holds', () => {
 
   test('its parallel citation in a held volume still links into stare.pub', async () => {
     const { html } = await render();
-    assert.match(tagFor(html, '275 Conn. 38'), /^<a class="cite-link" href="#conn\/275\/38"/);
+    assert.match(tagFor(html, '275 Conn. 38'), /^<a class="cite-link" href="\/#conn\/275\/38"/);
   });
 });
 

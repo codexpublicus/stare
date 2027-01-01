@@ -198,7 +198,7 @@ test('hover previews read each cited case by its span, never its whole zip', asy
   expect(zips.length).toBeGreaterThan(0);
   for (const z of zips) expect(z.range, z.url).toMatch(EXPLICIT);
   // The four the issue measured, named in their tooltips.
-  await page.locator('#reader a.cite-link[href^="#va/164/"]').first().hover();
+  await page.locator('#reader a.cite-link[href^="/#va/164/"]').first().hover();
   await expect(page.locator('.cite-tooltip')).toContainText('Universal Credit Co. v. Taylor');
 });
 
@@ -211,6 +211,6 @@ test('without spans, hover previews read the cited cases out of their zips by ra
   const { zips } = await hoverEveryCitation(page);
   expect(zips.length).toBeGreaterThan(0);
   for (const z of zips) expect(z.range, z.url).not.toBeNull();
-  await page.locator('#reader a.cite-link[href^="#va/164/"]').first().hover();
+  await page.locator('#reader a.cite-link[href^="/#va/164/"]').first().hover();
   await expect(page.locator('.cite-tooltip')).toContainText('Universal Credit Co. v. Taylor');
 });

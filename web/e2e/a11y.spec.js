@@ -124,7 +124,7 @@ test('Copy permalink and View as JSON are buttons, and Copy says it copied', asy
 
 test('a citation\'s preview shows on keyboard focus, described by it, and Escape hides it', async ({ page }) => {
   await openCase(page);
-  const link = page.locator('#reader a.cite-link[href^="#va/164/"]').first();
+  const link = page.locator('#reader a.cite-link[href^="/#va/164/"]').first();
   await expect(link).toBeVisible();
   // A key pressed first, so the focus that follows counts as the keyboard's (:focus-visible).
   await page.keyboard.press('Shift');

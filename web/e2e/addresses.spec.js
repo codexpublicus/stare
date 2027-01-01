@@ -109,6 +109,34 @@ test("the sidebar's cited cases open from an address, not the address's own case
   expect(new URL(tab.url()).hash.startsWith(hash)).toBe(true);
 });
 
+// A citation in the text, on each kind of page the reader shows a case at: a bare `#...` is the
+// page's own address with a place in it, which opens the page's own case.
+const PAGES = [['a key', `/k/${LYON.key}/`], ['a citation address', '/c/us/a2d/31/647/'], ['a decision id', '/d/01cd294/'], ['a case hash', '/#a2d/31/647-01']];
+for (const [name, path] of PAGES) {
+  test(`a citation in the text opens its own case from ${name}`, async ({ page, context }) => {
+    await serveDecisionTable(page);
+    await page.goto(path);
+    await expect(page.locator('#topbar-case')).toHaveText(LYON.title);
+    const link = page.locator('#reader a.cite-link[data-slug="us"][data-volume="138"][data-page="529"]').first();
+    await expect(link).toHaveAttribute('href', '/#us/138/529');
+    for (const [how, open] of [
+      ['a click', () => link.click()],
+      ['a Ctrl-click', () => link.click({ modifiers: ['ControlOrMeta'] })],
+      ['a middle-click', () => link.click({ button: 'middle' })],
+      ['Enter', () => link.press('Enter')],
+    ]) {
+      const [tab] = await Promise.all([context.waitForEvent('page'), open()]);
+      await expect(tab.locator('#topbar-cite'), how).toHaveText('138 U.S. 529');
+      expect(new URL(tab.url()).pathname + new URL(tab.url()).hash, how).toMatch(/^\/#us\/138\/529-01/);
+      await tab.close();
+    }
+    // The page itself stays, and its preview is the cited case's.
+    await expect(page.locator('#topbar-case')).toHaveText(LYON.title);
+    await link.hover();
+    await expect(page.locator('.cite-tooltip')).toContainText('138 U.S. 529');
+  });
+}
+
 test('an old hash link still opens its case at /', async ({ page }) => {
   await page.goto('/#a2d/31/647-01');
   await expect(page.locator('#topbar-case')).toHaveText(LYON.title);

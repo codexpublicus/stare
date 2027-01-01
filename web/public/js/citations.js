@@ -1100,7 +1100,9 @@ function citationElementHtml(raw, inner, info, pin) {
     const partnerAttr = info.partner ? ` data-partner="${escapeHtml(info.partner)}"` : '';
     const byNameAttr = info.byName ? ` data-by-name="${escapeHtml(String(info.byName.among))}"` : '';
     const review = info.conflicts?.length ? ' cite-review' : '';
-    return `<a class="cite-link${review}" href="#${slug}/${volume}/${segment}${seqSuffix(info.seq)}${at}" data-slug="${slug}" data-volume="${volume}" data-page="${page}"${pinAttr}${viaAttr}${partnerAttr}${byNameAttr} title="${escapeHtml(title)}">${inner}</a>`;
+    // From the root: on a permanent address's page (`/k/<key>/`), a bare `#...` opened in a
+    // new tab is that address with a place in it, and opens the page's own case.
+    return `<a class="cite-link${review}" href="/#${slug}/${volume}/${segment}${seqSuffix(info.seq)}${at}" data-slug="${slug}" data-volume="${volume}" data-page="${page}"${pinAttr}${viaAttr}${partnerAttr}${byNameAttr} title="${escapeHtml(title)}">${inner}</a>`;
   }
   if (isStatute(info)) {
     return `<span class="cite-statute" title="${titled(STATUTE_NOTE)}">${inner}</span>`;
@@ -1657,9 +1659,9 @@ export function setupCiteHovers(container, previewFn) {
     // Shown on hover and on keyboard focus alike (#270), and linked to the link by
     // aria-describedby while it's up.
     const show = async () => {
-      const hash = el.getAttribute('href');
-      if (!hash || !hash.startsWith('#') || tooltipEl) return;
-      const parts = hash.slice(1).split('/');
+      const href = el.getAttribute('href');
+      if (!href || !href.startsWith('/#') || tooltipEl) return;
+      const parts = href.slice(2).split('/');
       if (parts.length !== 3) return;
       const [slug, volume, pageStr] = parts;
 
@@ -1711,7 +1713,7 @@ export function setupCiteHovers(container, previewFn) {
       e.preventDefault();
       const href = el.getAttribute('href');
       if (href) {
-        window.open(window.location.pathname + href, '_blank');
+        window.open(href, '_blank');
       }
     });
   });
