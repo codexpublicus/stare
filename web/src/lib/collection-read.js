@@ -22,6 +22,8 @@ export const CAP_RELEASE = {
   volumes: 40622,
   first_year: 1658,
   last_year: 2020,
+  // Everything in it: text, scans, OCR and metadata, as the mirror holds them.
+  size: '10.4 TB',
 };
 
 const VERSION = /^v\d{4}\.\d{2}\.\d{2}(?:\.\d+)?$/;
@@ -94,6 +96,7 @@ export function collectionFromIndex({ manifest, report, facets }) {
       indexed_volumes: indexedVolumes,
       first_year: CAP_RELEASE.first_year,
       last_year: CAP_RELEASE.last_year,
+      size: CAP_RELEASE.size,
       release: capRelease,
     },
     courtlistener: {
@@ -106,7 +109,7 @@ export function collectionFromIndex({ manifest, report, facets }) {
       `Read from idx.stare.pub/v/${version}/ by web/scripts/collection.mjs: decisions is CAP's cases ` +
       '(report.json totals.cases) plus the CourtListener records the build published (idx.cl_input.records); ' +
       'first_year and last_year are the range of search/facets.json years, over both sources, up to the ' +
-      "CourtListener export's year; indexed_volumes is manifest.json volumes. CAP's volumes and years are " +
+      "CourtListener export's year; indexed_volumes is manifest.json volumes. CAP's volumes, years and size are " +
       "CAP_RELEASE in web/src/lib/collection-read.js, counted from the release that report.json's build.cap_release names.",
   };
 }

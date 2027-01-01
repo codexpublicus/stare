@@ -2,6 +2,9 @@
 // states them (#297):
 //
 // - src/data/collection.json, which the pages and the JSON-LD read;
+// - src/data/release.json, the newest self-hosted copy's release, from
+//   data.stare.pub/releases/ (src/lib/release-read.js);
+// - the README's figures, between its `<!-- figures:... -->` markers (#378);
 // - public/llms.txt's summary, the line after its title;
 // - public/og-image.svg, and public/og-image.png rendered from it in Playwright's
 //   Chromium with the SVG's SHA-256 recorded in the PNG. Only when the SVG changes,
@@ -13,16 +16,21 @@
 //
 //   npm --prefix web run collection
 //
-// --index <url> reads another index host (default https://idx.stare.pub).
+// --index <url> reads another index host (default https://idx.stare.pub), and
+// --releases <url> another releases directory (default https://data.stare.pub/releases).
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import { readCollection } from '../src/lib/collection-read.js';
 import { figures } from '../src/lib/collection-figures.js';
+import { readRelease } from '../src/lib/release-read.js';
+import { withReadmeFigures } from '../src/lib/readme-figures.js';
 import { pngTextChunks, withPngText } from './png-text.mjs';
 
 const dataPath = new URL('../src/data/collection.json', import.meta.url);
+const releasePath = new URL('../src/data/release.json', import.meta.url);
+const readmePath = new URL('../../README.md', import.meta.url);
 const llmsPath = new URL('../public/llms.txt', import.meta.url);
 const svgPath = new URL('../public/og-image.svg', import.meta.url);
 const pngPath = new URL('../public/og-image.png', import.meta.url);
@@ -73,11 +81,19 @@ async function renderPng(svg) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { index: { type: 'string', default: 'https://idx.stare.pub' } } });
-  const collection = await readCollection({ index: values.index });
+  const { values } = parseArgs({ options: {
+    index: { type: 'string', default: 'https://idx.stare.pub' },
+    releases: { type: 'string', default: 'https://data.stare.pub/releases' },
+  } });
+  const [collection, release] = await Promise.all([
+    readCollection({ index: values.index }),
+    readRelease({ releases: values.releases }),
+  ]);
   const f = figures(collection);
 
   writeFileSync(dataPath, `${JSON.stringify(collection, null, 2)}\n`);
+  writeFileSync(releasePath, `${JSON.stringify(release, null, 2)}\n`);
+  writeFileSync(readmePath, withReadmeFigures(readFileSync(readmePath, 'utf8'), collection));
   writeFileSync(llmsPath, withLlmsSummary(readFileSync(llmsPath, 'utf8'), f.llmsSummary));
 
   const svg = ogSvg(f.ogLine);
@@ -90,6 +106,10 @@ async function main() {
   for (const { year, decisions } of collection.years_ignored) {
     console.warn(`collection: left out ${decisions} decision(s) dated ${year}, after the CourtListener export of ${collection.courtlistener.export}`);
   }
+  if (release.tiers.length > 1) {
+    console.warn(`release: ${release.release} publishes tiers ${release.tiers.join(', ')}; reread what /self-host/ and /about say about the larger copies`);
+  }
+  console.log(`release: ${release.release}, tier 1 ${release.tier1_bytes} bytes`);
   console.log(`collection: ${f.coverage} (index ${collection.index_version})`);
 }
 

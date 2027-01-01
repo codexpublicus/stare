@@ -9,9 +9,12 @@ data.stare.pub by a separate, private index builder. The org's shared zones, edg
 LFS proxy live in its private infrastructure repository, and `codexpublicus/codexpublicus.org`
 is the umbrella site. Shared Cloudflare values come from the org's infrastructure stack.
 
+You can run your own copy: the site and its citation index are one signed download for any static
+web server. See [Run your own copy](#run-your-own-copy).
+
 ## What is this?
 
-A system for resolving legal citations (like `31 A.2d 647`) to full case text and original scanned PDFs, with no backend server. Everything is static files on Cloudflare R2, fetched with plain GETs: the index manifest, the volume's index file and the volume's case zip or the case's CourtListener record.
+A system for resolving legal citations (like `31 A.2d 647`) to full case text, and to the original scanned pages for cases from the Caselaw Access Project, with no backend server. Everything is static files on Cloudflare R2, fetched with plain GETs: the index manifest, the volume's index file and the volume's case zip or the case's CourtListener record.
 
 stare.pub aggregates published case law from the Caselaw Access Project and CourtListener, and produces it as static, self-hostable data: the citation index, case records, the reporter map and schemas, served from plain files anyone can mirror, with no account, key or per-request server. Agents and tools use it through the static files, a local CLI and a local MCP server (#162) rather than a hosted API.
 
@@ -20,14 +23,19 @@ Primary use case: LLM citation validation. An MCP server or local tool takes a c
 ## Data
 
 Built on the [Harvard Caselaw Access Project](https://case.law/) dataset:
+<!-- figures:cap -->
 - **6.9 million cases** (6,920,598) decided from 1658 to 2020
-- **40,622 reporter volumes** with scanned page images and ALTO OCR, all of them in the live index
+- **40,622 reporter volumes**, all of them in the live index, with
+  scanned page images and ALTO OCR for all but 658 of them
+<!-- /figures:cap -->
 - CAP's case files are CC0 1.0; see Licences below
 
 And on [CourtListener](https://www.courtlistener.com/)'s [bulk data](https://www.courtlistener.com/help/api/bulk-data/), from Free Law Project:
+<!-- figures:courtlistener -->
 - **863,228 case records** for cases CAP doesn't hold, from the export of 2026-09-30, at
   `data.stare.pub/cl/c/<cluster_id>/<hash>.json.gz` and named by the index's `cl` lines
-  (index v2026.11.05.3)
+  (index v2026.11.05.3); text only
+<!-- /figures:courtlistener -->
 - parallel citations from CourtListener's citation table, as `via=cl:<cluster>` aliases in the index
 - each record states its terms: the Public Domain Mark 1.0 in `license`, and CourtListener,
   Free Law Project and the export date in `attribution`
@@ -40,7 +48,7 @@ Three interfaces to the same data, all static files:
 |-----------|-------------|-------------|
 | **Citation index** | `31 A.2d 647` → case text + PDF | One gzipped text file per volume (`page,source,ref` lines), one GET |
 | **Search** | "negligence cases in California, 1990-2000" | RoaringBuckets bitmap intersection |
-| **DuckLake** | SQL over 6.9M cases | Frozen DuckDB + Parquet on R2 |
+| **DuckLake** | SQL over the cases | Frozen DuckDB + Parquet on R2 |
 
 Target hosting cost: **< $8/month** for everything.
 
