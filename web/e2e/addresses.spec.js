@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { test as base, expect } from '@playwright/test';
+import { newTab } from './newtab.js';
 
 const FIXTURES = new URL('../tests/fixtures/crk/', import.meta.url);
 const fixture = (name) => readFileSync(new URL(name, FIXTURES));
@@ -125,7 +126,7 @@ for (const [name, path] of PAGES) {
       ['a middle-click', () => link.click({ button: 'middle' })],
       ['Enter', () => link.press('Enter')],
     ]) {
-      const [tab] = await Promise.all([context.waitForEvent('page'), open()]);
+      const tab = await newTab(context, open);
       await expect(tab.locator('#topbar-cite'), how).toHaveText('138 U.S. 529');
       expect(new URL(tab.url()).pathname + new URL(tab.url()).hash, how).toMatch(/^\/#us\/138\/529-01/);
       await tab.close();

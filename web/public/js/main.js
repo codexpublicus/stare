@@ -488,6 +488,9 @@ async function showResolved(result, pin, cite, load, fromText = null) {
   // aria-live="polite" stays the same node across the loading ->
   // done/error transition.
   let citationStatusHandle = null;
+  // The latest switchCase's turn. Set before the page's cases are linked: a click can come
+  // while the first case is still being drawn.
+  let switching = 0;
 
   renderMultiNotice(multiEl, result.allCases, result.caseFile, switchSafely, caseLink);
   statusBar.classList.add('hidden');
@@ -616,7 +619,6 @@ async function showResolved(result, pin, cite, load, fromText = null) {
     });
   }
 
-  let switching = 0;
   async function switchCase(caseFile) {
     if (result.decision) {
       // The records one decision id opens (`/d/<id>/`); each is its own fetch.

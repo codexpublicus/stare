@@ -22,6 +22,7 @@ export const GENERATED = [
 export const SHARED = [
   // The harness: this map, the selector, Playwright's config and version, and how CI runs it
   'web/e2e/inputs.js',
+  'web/e2e/newtab.js',
   'web/e2e/select.mjs',
   'web/playwright.config.js',
   'web/package.json',

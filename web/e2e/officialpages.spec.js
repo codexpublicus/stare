@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { test as base, expect } from '@playwright/test';
+import { newTab } from './newtab.js';
 
 const DATA = new URL('../tests/fixtures/official-pages/', import.meta.url);
 const cors = { 'Access-Control-Allow-Origin': '*' };
@@ -106,6 +107,21 @@ test('a switch between the cases on an official page names the one shown', async
   expect(at(page)).toBe('/#njl/3/456-03');
 });
 
+test('a switch works as soon as its link is on the page', async ({ page }) => {
+  // Clicked in the task that adds it, while the case shown is still being drawn.
+  await page.addInitScript(() => {
+    new MutationObserver((_, seen) => {
+      const link = document.querySelector('#reader .multi-link[data-case="0051-01"]');
+      if (!link) return;
+      seen.disconnect();
+      link.click();
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/#njl/3/456-02');
+  await expect(page.locator('#reader .multi-notice strong')).toHaveText('0051-01');
+  expect(at(page)).toBe('/#njl/3/456-03');
+});
+
 // The index file with one of its lines changed.
 const serveIndex = (page, change) => page.route(
   (url) => url.hostname === 'idx.stare.pub' && url.pathname.endsWith('/njl/3.idx.gz'),
@@ -132,7 +148,7 @@ test("another of the page's cases opens in a new tab", async ({ page, context })
   await page.goto('/k/us/nj/rpt.3-njl-456/1808-11-00/');
   const link = page.locator('#reader .multi-link', { hasText: '0051-01' });
   for (const how of [{ modifiers: ['ControlOrMeta'] }, { button: 'middle' }]) {
-    const [tab] = await Promise.all([context.waitForEvent('page'), link.click(how)]);
+    const tab = await newTab(context, () => link.click(how));
     await expect(tab).toHaveURL(/\/#njl\/3\/456-03$/);
     expect(new URL(tab.url()).pathname).toBe('/');
     await tab.close();

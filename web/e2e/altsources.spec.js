@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { test as base, expect } from '@playwright/test';
+import { newTab } from './newtab.js';
 
 const CRK = new URL('../tests/fixtures/crk/', import.meta.url);
 const IDX = new URL('../tests/fixtures/alt-sources/', import.meta.url);
@@ -107,7 +108,7 @@ test("a printing opens in a new tab from a key's address too", async ({ page, co
   await page.goto(`/k/${KEY}/`);
   const link = rows(page).nth(0).locator('a');
   for (const how of [{ modifiers: ['ControlOrMeta'] }, { button: 'middle' }]) {
-    const [tab] = await Promise.all([context.waitForEvent('page'), link.click(how)]);
+    const tab = await newTab(context, () => link.click(how));
     await expect(tab.locator('#topbar-cite')).toHaveText('711 A.2d 1003');
     expect(new URL(tab.url()).pathname + new URL(tab.url()).hash).toBe('/#a2d/711/1003-01');
     await tab.close();
