@@ -120,30 +120,31 @@ const REGIONAL = new Set([
   'cal-rptr-2d', 'cal-rptr-3d', 'ill-dec', 's-ct', 'l-ed', 'l-ed-2d',
 ]);
 
-/** A `cap:<slug>/<folder>/<case file>` source as `{ reporter, volume, page, seq, file }`, or null. */
+/**
+ * A `cap:<slug>/<folder>/<case file>` source as `{ reporter, volume, file }`, or null. It
+ * names a file, and has no page: the page in the file's name is the one CAP's scan puts the
+ * case on, where another case can be officially reported (#377). The file's own address comes
+ * from its volume's index (resolve.js's resolveFile, pagecases.js).
+ */
 export function capSource(source) {
   const m = String(source).match(/^cap:([a-z0-9-]+)\/([^/]+)\/([^/]+)$/);
-  if (!m) return null;
-  const [, reporter, volume, file] = m;
-  const page = filePage(file);
-  if (page === null || page === undefined) return null;
-  const seq = parseInt(file.slice(file.lastIndexOf('-') + 1), 10) || 1;
-  return { reporter, volume, page, seq, file };
+  return m && isVolumeKey(m[2]) ? { reporter: m[1], volume: m[2], file: m[3] } : null;
 }
 
 /**
  * The CAP printing a decision opens on, from its row's `sources`, or null when it has
  * none: the printing a `rpt.<volume>-<slug>-<page>` key segment names, else the first in
- * the court's own reports, else the first.
+ * the court's own reports, else the first. The segment's page is the official one, so the
+ * printing is known by its volume; of two in that volume, it's the one whose file has the
+ * page, if either does.
  */
 export function pickPrinting(sources, key = '') {
   const printings = (sources || []).map(capSource).filter(Boolean);
   if (!printings.length) return null;
   const segs = String(key).split('/');
-  const named = printings.find((p) => {
-    const number = p.volume.replace(/-\d+$/, '');
-    return segs.includes(`rpt.${number}-${p.reporter}-${p.page}`);
-  });
+  const prefix = (p) => `rpt.${p.volume.replace(/-\d+$/, '')}-${p.reporter}-`;
+  const inVolume = printings.filter((p) => segs.some((s) => s.startsWith(prefix(p))));
+  const named = inVolume.find((p) => segs.includes(`${prefix(p)}${filePage(p.file)}`)) || inVolume[0];
   return named || printings.find((p) => !REGIONAL.has(p.reporter)) || printings[0];
 }
 

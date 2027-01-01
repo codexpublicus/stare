@@ -16,6 +16,7 @@ import {
   renderTextHtml,
 } from '../public/js/citations.js';
 import { readCaseNames, zipDirectory } from '../public/js/casenames.js';
+import { atScanPage } from './places.js';
 import { reconcile, wasm } from './wasm-node.js';
 
 const withoutPlaces = (html) => html.replace(/ data-cite-(?:group|place|form)="[^"]*"/g, '');
@@ -62,6 +63,7 @@ async function check(text, detected, readNames = read) {
     async (slug, volume, page) => ({ 'conn/261/941': AT_CONN, 'a2d/808/1132': AT_A2D })[`${slug}/${volume}/${page}`] || false,
     reconcile,
     readNames,
+    atScanPage,
   );
   const groups = groupCitations(detected, checked);
   const map = new Map(checked.map(c => [c.key, c]));
@@ -170,6 +172,7 @@ async function checkGordon(text, detected) {
     async (slug, volume, page) => pages[`${slug}/${volume}/${page}`] || false,
     reconcile,
     US_READ,
+    atScanPage,
   );
   const groups = groupCitations(detected, checked);
   const map = new Map(checked.map(c => [c.key, c]));
@@ -272,6 +275,7 @@ async function checkShabazz(name = 'State v. Shabazz', official = true) {
     async (slug, volume, page) => pages[`${slug}/${volume}/${page}`] || false,
     reconcile,
     async (c) => ({ names: [SHABAZZ_NAMES[parseInt(c.ref.caseFile.slice(5), 10) - 1]], date: '1999-03-01' }),
+    atScanPage,
   );
   const groups = groupCitations(detected, checked);
   const map = new Map(checked.map(c => [c.key, c]));

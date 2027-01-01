@@ -220,11 +220,12 @@ describe('idxZipHint', () => {
     assert.deepEqual(await idxZipHint(gz(FILE), 12), { reporter: null, folder: '138-2', caseFile: '0012-01', zip: null });
     assert.deepEqual(await idxZipHint(gz(FILE), 287),
       { reporter: 'neb', folder: '128', caseFile: '0783-01', zip: { offset: 7, length: 9, method: 0 } });
+    // CAP's case comes before a CourtListener record, as in the lookup, whatever the file's order.
+    assert.equal((await idxZipHint(gz(FILE), 7)).caseFile, '0007-01');
     assert.deepEqual(await idxZipHint(gz(FILE), 'xxix'), { reporter: null, folder: null, caseFile: 'xxix-01', zip: null });
   });
 
   test('none for a CourtListener record, a page with nothing, or no file', async () => {
-    assert.equal(await idxZipHint(gz(FILE), 7), null);
     assert.equal(await idxZipHint(gz(FILE), 40), null);
     assert.equal(await idxZipHint(gz(FILE), 6), null);
     assert.equal(await idxZipHint(null, 5), null);

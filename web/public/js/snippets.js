@@ -23,6 +23,7 @@
 import { fetchCached, gunzip } from './cache.js';
 import { idxEntriesJs } from './idx.js';
 import { foldedInto, hasIdx, holdsVolume, hasAliasVolume, loadManifest } from './manifest.js';
+import { numberedCases, pickNumbered } from './pagecases.js';
 import { pageKey } from './pagekey.js';
 import { foldedWords, nameSegments } from './searchquery.js';
 import { clRecordPath, clRecordUrl, zipUrl } from './sources.js';
@@ -149,22 +150,15 @@ export async function caseReader(route, deps = {}) {
   // Only volumes the index lists; anything else would be a request for a 404.
   if (!holdsVolume(m, r.reporter, r.volume) && !hasAliasVolume(m, r.reporter, r.volume)) return null;
   const number = foldedInto(m, r.reporter, r.volume);
-  let entries = await (deps.idxEntries || idxEntriesJs)(r.reporter, number || r.volume, r.page);
+  const entries = await (deps.idxEntries || idxEntriesJs)(r.reporter, number || r.volume, r.page);
   if (!entries?.length) return null;
-  if (number) entries = entries.filter((e) => e.source === 'cap' && !e.reporter && e.folder === r.volume);
-  const first = entries[0];
-  if (!first) return null;
-  if (first.source === 'cap') {
-    let pick = first;
-    if (!first.reporter && r.seq) {
-      const folder = first.folder || null;
-      const same = entries.filter((e) => e.source === 'cap' && !e.reporter && (e.folder || null) === folder);
-      pick = same.find((e) => parseInt(e.case_file.slice(e.case_file.lastIndexOf('-') + 1), 10) === r.seq) || first;
-    }
+  const pick = pickNumbered(numberedCases(entries, r.volume, !!number), r.seq);
+  if (number && !pick) return null;
+  if (pick) {
     const span = parseSpan(pick.zip);
     if (!span) return null;
     const reporter = pick.reporter || r.reporter;
-    const folder = pick.folder || r.volume;
+    const { folder } = pick;
     const read = deps.readSpan || readSpanText;
     return async (signal) => {
       const got = await read(zipUrl(reporter, folder), span, { signal, key: spanKey(m.base, reporter, folder, span) });

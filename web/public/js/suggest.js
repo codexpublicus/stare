@@ -10,6 +10,7 @@
 // the pages in that volume where cases start.
 
 import { hasAliasVolume, holdsVolume } from './manifest.js';
+import { numberedCases } from './pagecases.js';
 import { pageKey } from './pagekey.js';
 import { hasScans } from './scans.js';
 
@@ -226,29 +227,20 @@ export function volumeStatus(manifest, slug, volume, n = 4) {
   return out;
 }
 
-// A case file's sequence, after its name's last hyphen (`0426-02` is 2).
-const seqOf = (file) => parseInt(String(file).slice(String(file).lastIndexOf('-') + 1), 10) || 1;
-
 /**
  * The cases a page opens, as the resolver picks them (resolve.js, `resolveEntries`),
- * from the index's entries there: the volume's own CAP cases in the first entry's
- * folder (`{ kind: 'cap', seq, folder, caseFile }`), or the case a parallel citation
- * names (`{ kind: 'alias', reporter, folder }`), or CourtListener's records
- * (`{ kind: 'cl', seq }`).
+ * from the index's entries there: the volume's own CAP cases, at the scan's page or their
+ * official one (`{ kind: 'cap', seq, folder, caseFile }`, `seq` numberedCases's), or the case
+ * a parallel citation names (`{ kind: 'alias', reporter, folder }`), or CourtListener's
+ * records (`{ kind: 'cl', seq }`). `volume` is the volume the entries are from.
  */
-export function casesAt(entries) {
-  const first = entries[0];
-  if (!first) return [];
-  if (first.source === 'cap' && first.reporter) {
-    return [{ kind: 'alias', reporter: first.reporter, folder: first.folder || null, seq: null }];
-  }
-  if (first.source === 'cap') {
-    const folder = first.folder || null;
-    return entries
-      .filter((e) => e.source === 'cap' && !e.reporter && (e.folder || null) === folder)
-      .map((e) => ({ kind: 'cap', seq: seqOf(e.case_file), folder, caseFile: e.case_file }));
-  }
-  return entries.filter((e) => e.source === 'cl').map((_, i) => ({ kind: 'cl', seq: i + 1 }));
+export function casesAt(entries, volume = '') {
+  const cases = numberedCases(entries, volume);
+  const first = cases[0];
+  if (!first) return entries.filter((e) => e.source === 'cl').map((_, i) => ({ kind: 'cl', seq: i + 1 }));
+  if (!first.own) return [{ kind: 'alias', reporter: first.reporter, folder: first.entry.folder || null, seq: null }];
+  return cases.filter((c) => c.own)
+    .map((c) => ({ kind: 'cap', seq: c.seq, folder: c.entry.folder || null, caseFile: c.file }));
 }
 
 /**
@@ -256,9 +248,9 @@ export function casesAt(entries) {
  * from a volume's index entries (idx.js; labelled pages left out): the pages starting
  * with those digits, in order, or, when no case starts on one, the pages either side of
  * the number typed (a pin cite into a case). Each is `{ page, cases }` (casesAt), and
- * there are at most `limit` cases across them.
+ * there are at most `limit` cases across them. `volume` is the volume the entries are from.
  */
-export function pageSuggestions(entries, typed, limit = 8) {
+export function pageSuggestions(entries, typed, limit = 8, volume = '') {
   const digits = String(typed ?? '').replace(/-\d*$/, '');
   if (!/^\d+$/.test(digits)) return [];
   const byPage = new Map();
@@ -280,7 +272,7 @@ export function pageSuggestions(entries, typed, limit = 8) {
   let n = 0;
   for (const page of picked) {
     if (n >= limit) break;
-    const cases = casesAt(byPage.get(page)).slice(0, limit - n);
+    const cases = casesAt(byPage.get(page), volume).slice(0, limit - n);
     n += cases.length;
     out.push({ page, cases });
   }

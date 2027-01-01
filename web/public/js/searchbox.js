@@ -293,7 +293,7 @@ export function attachSearchBox(input, listbox, status, { onPick, position = nul
       return;
     }
     if (mine !== generation) return;
-    const pages = pageSuggestions(entries || [], q.page);
+    const pages = pageSuggestions(entries || [], q.page, 8, volume);
     const said = pages.length ? plural(pages.length, 'page', 'pages') : '';
     const vkey = `${r.slug}/${volume}`;
     const folders = [...new Set(pages.flatMap((p) => p.cases.filter((c) => c.kind === 'cap').map((c) => c.folder || volume)))];

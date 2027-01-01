@@ -14,7 +14,8 @@
 // JSON is in the zip (zipspan.js).
 
 import { fetchCached, gunzip } from './cache.js';
-import { indexPath } from './manifest.js';
+import { foldedInto, indexPath, loadManifest } from './manifest.js';
+import { atPage, casePlaces, isOfficialVia, numberedCases, pickNumbered } from './pagecases.js';
 import { pageKey } from './pagekey.js';
 import { idxPath, indexUrl } from './sources.js';
 import { loadWasm } from './wasm.js';
@@ -126,10 +127,6 @@ export function lineEntry(l) {
   return null;
 }
 
-// Where an entry goes among a page's: the volume's own CAP cases, aliases, then
-// CourtListener's records (idx.rs, `Entry::rank`).
-const rank = (e) => (e.source === 'cl' ? 2 : e.reporter ? 1 : 0);
-
 // Pages in index order: numbers numerically, before labels, which sort as strings.
 function comparePages(a, b) {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
@@ -186,36 +183,49 @@ export async function idxEntriesJs(reporter, volume, page, deps = {}) {
     if (!tail) throw new Error(`Missing part ${part} of ${reporter} vol. ${volume}'s index`);
     ({ lines } = parseIdxText(await idxText(tail)));
   }
-  return lines
-    .filter((l) => l.page === page)
-    .map(lineEntry)
-    .filter(Boolean)
-    .map((e, i) => [e, i])
-    .sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1])
-    .map(([e]) => e);
+  return atPage(lines.filter((l) => l.page === page).map(lineEntry).filter(Boolean), page);
 }
 
 /**
- * The case files of CAP folder `folder` from its volume's index (`volume` the file it is
- * in: the folder itself, or the number a split folder is folded into), every part of it,
- * sorted and without duplicates: what the zip's own list of cases (the WASM's
- * `list_cases`) gives, for the reader's previous and next buttons, without the zip.
- * Aliases (which name other volumes' cases) and CourtListener's records are left out.
+ * Every entry of a volume's index file, all its parts, in order (lineEntry's), read in JS;
+ * null when the volume has no `.idx.gz`. A missing later part is an error.
  */
-export async function volumeCaseFiles(reporter, volume, folder, deps = {}) {
+export async function volumeEntries(reporter, volume, deps = {}) {
   const read = deps.readIdx || readIdx;
   const head = await read(reporter, String(volume), 0);
-  if (!head) return [];
+  if (!head) return null;
   const first = parseIdxText(await idxText(head));
   const rest = await Promise.all(first.parts.map(async (_, i) => {
     const bytes = await read(reporter, String(volume), i + 1);
     if (!bytes) throw new Error(`Missing part ${i + 1} of ${reporter} vol. ${volume}'s index`);
     return parseIdxText(await idxText(bytes)).lines;
   }));
+  return [first.lines, ...rest].flat().map(lineEntry).filter(Boolean);
+}
+
+/**
+ * The address of the case in `file` of `<reporter>/<folder>.zip`, from its volume's index:
+ * casePlaces's first, or null when the index doesn't list it or has no such volume. Throws
+ * when the index can't be read. One index file, usually read already, and no WASM.
+ */
+export async function placeOfFile(reporter, folder, file, deps = {}) {
+  const manifest = deps.manifest || await loadManifest();
+  const volume = foldedInto(manifest, reporter, folder) || String(folder);
+  return casePlaces(await volumeEntries(reporter, volume, deps) || [], volume, folder, file)[0] || null;
+}
+
+/**
+ * The case files of CAP folder `folder` from its volume's index (`volume` the file it is
+ * in: the folder itself, or the number a split folder is folded into), every part of it,
+ * sorted and without duplicates: what the zip's own list of cases (the WASM's
+ * `list_cases`) gives, for the reader's previous and next buttons, without the zip. A case
+ * the index files only at its official page is one of them; aliases that name other
+ * volumes' cases, and CourtListener's records, are left out.
+ */
+export async function volumeCaseFiles(reporter, volume, folder, deps = {}) {
   const files = new Set();
-  for (const l of [first.lines, ...rest].flat()) {
-    const e = l.source === 'cap' ? lineEntry(l) : null;
-    if (!e || e.reporter) continue;
+  for (const e of await volumeEntries(reporter, volume, deps) || []) {
+    if (e.source !== 'cap' || (e.reporter && !isOfficialVia(e.via))) continue;
     if ((e.folder || String(volume)) === String(folder)) files.add(e.case_file);
   }
   return [...files].sort();
@@ -228,32 +238,21 @@ export async function volumeCaseFiles(reporter, volume, folder, deps = {}) {
  * prefetch only: the WASM's `lookup_idx` (idxEntries) still decides what's shown, and a
  * wrong guess costs a download, never a wrong case.
  *
- * It's the first line at `page` (CAP's lines come first), as `{ reporter, folder,
- * caseFile, zip }`: `reporter` is null for the volume's own reporter and `folder` null for
+ * It's the case `seq` names at `page`, or the first (numberedCases), as `{ reporter, folder,
+ * caseFile, zip }`: `reporter` is null for a line of the volume's own and `folder` null for
  * the folder the index is named for; `zip` is the line's span (D180), or null, which
  * says to fetch the whole zip. `folder` set (`cited`, a CAP folder folded into another
- * volume's file) takes the first of that folder's own lines instead, as resolve.js does.
- * Null when that line is a CourtListener record (no zip), when nothing is at the page,
- * and for a split volume (a `#parts` header), whose page may be in another part.
+ * volume's file) takes only that folder's cases, as resolve.js does. `volume` is the
+ * volume as cited, which an official page's line names. Null when the page has no CAP line
+ * (a CourtListener record has no zip), and for a split volume (a `#parts` header), whose
+ * page may be in another part.
  */
-export async function idxZipHint(bytes, page, folder = null) {
+export async function idxZipHint(bytes, page, folder = null, { volume = '', seq = null } = {}) {
   if (!bytes) return null;
-  const text = await idxText(bytes);
+  const { parts, lines } = parseIdxText(await idxText(bytes));
+  if (parts.length) return null;
   const want = pageKey(page);
-  for (const raw of text.split('\n')) {
-    const line = raw.trim();
-    if (line.startsWith('#parts')) return null;
-    const l = parseIdxLine(line);
-    if (!l || l.page !== want) continue;
-    if (l.source !== 'cap') {
-      if (folder) continue;
-      return null;
-    }
-    const e = lineEntry(l);
-    if (!e) continue;
-    const hint = { reporter: e.reporter || null, folder: e.folder || null, caseFile: e.case_file, zip: e.zip || null };
-    if (folder && (hint.reporter || hint.folder !== folder)) continue;
-    return hint;
-  }
-  return null;
+  const entries = atPage(lines.filter((l) => l.page === want).map(lineEntry).filter(Boolean), want);
+  const e = pickNumbered(numberedCases(entries, folder || volume, !!folder), seq)?.entry;
+  return e ? { reporter: e.reporter || null, folder: e.folder || null, caseFile: e.case_file, zip: e.zip || null } : null;
 }

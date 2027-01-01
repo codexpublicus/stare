@@ -1,0 +1,56 @@
+{
+ "format": "stare-crk-ledger-latest",
+ "format_version": 1,
+ "version": "v2026.11.08",
+ "manifest": "v2026.11.08/manifest.json",
+ "manifest_sha256": "eddf258f5abd4e42a63e80982017b075a163889ce01416b9cf0dc838724b85f9",
+ "errata": "https://data.stare.pub/crk/errata.json",
+ "license": {
+  "id": "CC-BY-NC-ND-4.0",
+  "name": "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International",
+  "source": "https://stare.pub",
+  "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/"
+ },
+ "shard_path": "s/{hash}.json.gz",
+ "bucket": {
+  "hash": "fnv1a-32",
+  "of": "stem",
+  "rule": "bucket = fnv1a32(utf8(stem)) mod len(courts[court])"
+ },
+ "courts": {
+  "us/nj": [
+   "19fe4235f37120cb",
+   "e4a09b109d995b71",
+   "6ad804f9a8abe680",
+   "922a1ecf6d05270a",
+   "45aa3c83c080a0ef",
+   "aefd7e61afe8c6d8",
+   "bb37686f6339d259",
+   "c85b3ae533a079cc",
+   "16fec14692c3e65b",
+   "70280199fb2047ba",
+   "405bb50313612890",
+   "26d48fa1430093fe",
+   "a6711a284dde0e63",
+   "c2c6a218afdd9114",
+   "50872e14f495a253",
+   "8b7e5f3250d0c726",
+   "72f2d6333f5e40b9",
+   "c6f6d535b7dbb5bf",
+   "05f9380da9bde6e4",
+   "a490da097d97d0e5",
+   "59d36ca83ad61304",
+   "45006c68ee56888f",
+   "77fca80839c9623d",
+   "9dfe3630aba966ed",
+   "820bfee1ef5ce46a",
+   "1b273e1eda0fa5b4",
+   "57ab311ecd16d720",
+   "3be78c37cfeba39b",
+   "6df751976a0fd7f8",
+   "b2fc6d8c55ce1faf",
+   "5cbedea26726bb60",
+   "e0acdbde52144e41"
+  ]
+ }
+}

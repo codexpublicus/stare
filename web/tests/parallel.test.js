@@ -19,6 +19,7 @@ import {
   pageResult,
   renderTextHtml,
 } from '../public/js/citations.js';
+import { atScanPage } from './places.js';
 import { reconcile } from './wasm-node.js';
 
 const VECTORS = JSON.parse(readFileSync(
@@ -63,6 +64,8 @@ async function check(text, detected, { held = [], cases = {} } = {}) {
       return key in cases ? cases[key] : false;
     },
     reconcile,
+    undefined,
+    atScanPage,
   );
   const groups = groupCitations(detected, checked);
   const map = new Map(checked.map(c => [c.key, c]));
