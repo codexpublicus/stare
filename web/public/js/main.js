@@ -1,4 +1,4 @@
-import { casePreview, parseInput, resolve, extractCase, extractFile, getPageOrders } from './resolve.js';
+import { casePreview, parseInput, resolve, resolveFile, extractCase, extractFile, getPageOrders } from './resolve.js';
 import { renderReader, renderSidebar, updateCitationStatus, renderMultiNotice, reportError, showNotice } from './ui.js';
 import { caseHash, getHashParams, parseHash, setHash, onHashChange, replaceHash, routePath, setRoute } from './router.js';
 import { citationPath, clusters, keyPath, parseCasePath, pickPrinting, resolveKey } from './caseaddress.js';
@@ -14,6 +14,7 @@ import { footnoteParagraphs, pageBreaks, pageMarker } from './pages.js';
 import { preloadWasm, WasmLoadError } from './wasm.js';
 import { showWasmProgress } from './wasmbar.js';
 import { filePage } from './pagekey.js';
+import { isOfficialVia } from './pagecases.js';
 import { hasScans, pdfPage } from './scans.js';
 import { pdfUrl as volumePdfUrl } from './sources.js';
 import { generations } from './generation.js';
@@ -341,26 +342,19 @@ function wireLazyPdfLink(sidebarEl, result, caseFile) {
   });
 }
 
-function seqFromFile(caseFile) {
-  return parseInt(caseFile.slice(caseFile.lastIndexOf('-') + 1), 10) || 1;
-}
-
-function pageFromFile(caseFile) {
-  return filePage(caseFile);
-}
-
 function updatePrevNext(result, activeCaseFile) {
-  // Cases on labelled pages (front matter, "Supp. 1") sort by name, apart from where
-  // they fall in the volume, so the buttons step through the numbered pages only.
-  const cases = (result.volumeCases || []).filter((f) => typeof pageFromFile(f) === 'number');
+  // The volume's order is the scan's, which the file names have. Cases on labelled pages
+  // (front matter, "Supp. 1") sort by name, apart from where they fall in the volume, so
+  // the buttons step through the numbered pages only. Each opens by its file: the page in
+  // the name can be another case's official one (#377).
+  const cases = (result.volumeCases || []).filter((f) => typeof filePage(f) === 'number');
   const idx = cases.indexOf(activeCaseFile);
 
   if (idx > 0) {
     prevBtn.disabled = false;
     prevBtn.onclick = (e) => {
       e.preventDefault();
-      const prevFile = cases[idx - 1];
-      doResolve(result.reporter, result.volume, pageFromFile(prevFile), seqFromFile(prevFile));
+      doResolveFile(result.reporter, result.volume, cases[idx - 1]);
     };
   } else {
     prevBtn.disabled = true;
@@ -371,8 +365,7 @@ function updatePrevNext(result, activeCaseFile) {
     nextBtn.disabled = false;
     nextBtn.onclick = (e) => {
       e.preventDefault();
-      const nextFile = cases[idx + 1];
-      doResolve(result.reporter, result.volume, pageFromFile(nextFile), seqFromFile(nextFile));
+      doResolveFile(result.reporter, result.volume, cases[idx + 1]);
     };
   } else {
     nextBtn.disabled = true;
@@ -430,8 +423,10 @@ async function showResolved(result, pin, cite, load, fromText = null) {
   const multiEl = document.createElement('div');
   reader.innerHTML = '';
   // A citation that resolved through an alias (#151) says what was cited and where the
-  // link came from.
-  if (result.alias) reader.insertAdjacentHTML('beforeend', aliasNoteHtml(result.alias));
+  // link came from, and a case at its official page that the scan has it on another (#377).
+  const aliasEl = document.createElement('div');
+  aliasEl.innerHTML = aliasNoteHtml(result.alias);
+  reader.appendChild(aliasEl);
   // A case opened from text typed in a box offers to search for that text instead (D163).
   if (fromText) reader.insertAdjacentHTML('beforeend', routeNoteHtml(fromText));
   reader.appendChild(multiEl);
@@ -493,8 +488,11 @@ async function showResolved(result, pin, cite, load, fromText = null) {
   // aria-live="polite" stays the same node across the loading ->
   // done/error transition.
   let citationStatusHandle = null;
+  // The latest switchCase's turn. Set before the page's cases are linked: a click can come
+  // while the first case is still being drawn.
+  let switching = 0;
 
-  renderMultiNotice(multiEl, result.allCases, result.caseFile, switchSafely);
+  renderMultiNotice(multiEl, result.allCases, result.caseFile, switchSafely, caseLink);
   statusBar.classList.add('hidden');
   const shown = showCase(result.caseFile, result.caseData, result);
   focusCaseTitle();
@@ -602,6 +600,14 @@ async function showResolved(result, pin, cite, load, fromText = null) {
     }
   }
 
+  // The address of one of the page's cases, for the notice's links; a decision id's records
+  // have none.
+  function caseLink(caseFile) {
+    if (result.decision) return '#';
+    const seq = result.cases?.find((c) => c.file === caseFile)?.seq ?? result.allCases.indexOf(caseFile) + 1;
+    return `/${caseHash(result.reporter, result.volume, result.page, seq)}`;
+  }
+
   // switchCase from the multi-case notice's links, with a failure said over the reader.
   function switchSafely(caseFile) {
     return switchCase(caseFile).catch((e) => {
@@ -613,7 +619,6 @@ async function showResolved(result, pin, cite, load, fromText = null) {
     });
   }
 
-  let switching = 0;
   async function switchCase(caseFile) {
     if (result.decision) {
       // The records one decision id opens (`/d/<id>/`); each is its own fetch.
@@ -632,23 +637,26 @@ async function showResolved(result, pin, cite, load, fromText = null) {
     try {
       caseData = result.zipData ? extractCase(result.zipData, caseFile) : await result.zip.caseData(caseFile);
     } catch {
-      if (turn === switching && load.current()) doResolve(result.reporter, result.volume, pageFromFile(caseFile), seqFromFile(caseFile));
+      if (turn === switching && load.current()) doResolveFile(result.reporter, result.volume, caseFile);
       return;
     }
     if (turn !== switching || !load.current()) return;
-    const seq = seqFromFile(caseFile);
-    const page = pageFromFile(caseFile);
+    // The page's number for the case, and whether the page is its official one only.
+    const { seq, via } = result.cases.find((c) => c.file === caseFile);
+    const { page } = result;
+    const alias = isOfficialVia(via) ? { via, reporter: result.reporter, volume: result.volume, page } : null;
     // The case shown is now this one (#268): the hash names it, and the hashchange that
     // follows is ours, not a new case to resolve. A new object, so a page view still
     // opening for the case before sees it isn't current (openPageView).
-    const shownResult = { ...result, caseData, caseFile, seq };
+    const shownResult = { ...result, caseData, caseFile, seq, alias };
     currentResult = shownResult;
     setHash(result.reporter, result.volume, page, seq);
     lastResolvedHash = window.location.hash;
     if (!routePath()) showKeyNotice(null);
     updateTopbar(caseData);
     updatePrevNext(result, caseFile);
-    renderMultiNotice(multiEl, result.allCases, caseFile, switchSafely);
+    aliasEl.innerHTML = aliasNoteHtml(alias);
+    renderMultiNotice(multiEl, result.allCases, caseFile, switchSafely, caseLink);
     resetPageViews();
     showCase(caseFile, caseData, shownResult);
     goToPage(null);
@@ -714,14 +722,14 @@ function setStatus(msg, isError) {
 // A copy of stare.pub without the case's text (sources.js hasFeature): the status line says
 // so, with a link to the same case on stare.pub, where the case would have been. A case
 // opened from a link goes back to the landing, as a failed lookup does.
-function notInCopy(err, reporter, volume, page, seq, fromText) {
-  const path = window.location.pathname.length > 1
+function notInCopy(err, named, fromText) {
+  const path = window.location.pathname.length > 1 || !named
     ? `${window.location.pathname}${window.location.hash}`
-    : `/${caseHash(reporter, volume, page, seq)}`;
+    : `/${caseHash(named.reporter, named.volume, named.page, named.seq)}`;
   const shown = Object.assign(new NotInCopyError(err.feature), { href: upstreamUrl(path) });
   if (landing.classList.contains('hidden') && !currentResult) {
     showLanding();
-    landingBox.fill(fromText || '', { reporter, volume, page, seq });
+    landingBox.fill(fromText || '', named);
   }
   const isLanding = !landing.classList.contains('hidden');
   setStatus(shown.message, false);
@@ -730,33 +738,63 @@ function notInCopy(err, reporter, volume, page, seq, fromText) {
 
 // `fromText` is the text a box opened the case from, for the reader's "Search for this text
 // instead"; null when the case came from a link, a suggestion or the arrows.
-async function doResolve(reporter, volume, page, seq = null, pin = null, cite = null, view = null, fromText = null) {
+function doResolve(reporter, volume, page, seq = null, pin = null, cite = null, view = null, fromText = null) {
+  return openCase((onStatus) => resolve(reporter, volume, page, onStatus, seq), {
+    again: () => doResolve(reporter, volume, page, seq, pin, cite, view, fromText),
+    named: { reporter, volume, page, seq }, placeIn: () => ({ pin, cite, view }), fromText,
+  });
+}
+
+// doResolve for a case named by its CAP file (resolveFile, #377), which opens that file or
+// says it can't: a permanent address's printing, and the previous and next buttons'. `extra`
+// is the hash after the address (getHashParams's), for a place in the case when it's this one
+// the hash names, at any of its pages.
+function doResolveFile(reporter, folder, file, extra = null) {
+  return openCase((onStatus) => resolveFile(reporter, folder, file, onStatus), {
+    again: () => doResolveFile(reporter, folder, file, extra),
+    placeIn: (result) => {
+      const here = extra && extra.reporter === reporter && extra.volume === String(folder)
+        && result.places.some((p) => p.page === extra.page && (extra.seq === null ? p.first : p.seq === extra.seq));
+      if (!here) return { pin: null, cite: null, view: null };
+      return { pin: extra.pin, cite: extra.cite, view: extra.view ? { view: extra.view, page: extra.viewPage } : null };
+    },
+  });
+}
+
+// Shows the case `find(onStatus)` resolves. `again` does it over, `named` is the citation
+// looked up when there was one, and `placeIn(result)` the place in the case to go to,
+// `{ pin, cite, view }`.
+async function openCase(find, { again, named = null, placeIn, fromText = null }) {
   // Ends any load still under way: from here on only this one sets the hash, the status
   // line and the case shown (#267).
   const load = loads.start();
   landingBtn.disabled = true;
   setStatus('', false);
   showNotice(mainBody, null);
-  showWasmBar(() => doResolve(reporter, volume, page, seq, pin, cite, view, fromText));
+  showWasmBar(again);
 
   try {
-    const result = await resolve(reporter, volume, page, (msg) => { if (load.current()) setStatus(msg, false); }, seq);
+    const result = await find((msg) => { if (load.current()) setStatus(msg, false); });
     if (!load.current()) return;
     currentResult = result;
-    // The folder the case is in, which can differ from the volume as cited (a3d/138-2).
-    // A citation that resolved through an alias (#151) goes to the case it names, whose
-    // pages a pin cite in the other printing doesn't number.
-    if (result.alias) setHash(result.reporter, result.volume, result.page, result.seq, null);
-    else setHash(reporter, result.volume, page, result.seq, pin, cite, cite ? null : view);
+    // The address is the case's own (the result's): the folder it's in, which can differ from
+    // the volume as cited (a3d/138-2), and the page the index has it at. A citation that
+    // resolved through an alias (#151) goes to the case it names, where a place in the other
+    // printing means nothing, and the scan's pages aren't the official ones a pin cite gives.
+    const place = placeIn(result);
+    const elsewhere = result.alias && !isOfficialVia(result.alias.via);
+    const pin = result.alias ? null : place.pin;
+    const cite = elsewhere ? null : place.cite;
+    const view = elsewhere || cite ? null : place.view;
+    setHash(result.reporter, result.volume, result.page, result.seq, pin, cite, view);
     lastResolvedHash = window.location.hash;
     if (!routePath()) showKeyNotice(null);
-    pendingView = result.alias || cite ? null : view;
-    showResolved(result, result.alias ? null : pin, result.alias ? null : cite, load, fromText)
-      .catch((e) => caseFailed(e, load, () => doResolve(reporter, volume, page, seq, pin, cite, view, fromText)));
+    pendingView = view;
+    showResolved(result, pin, cite, load, fromText).catch((e) => caseFailed(e, load, again));
   } catch (err) {
     if (!load.current()) return;
     if (err instanceof NotInCopyError) {
-      notInCopy(err, reporter, volume, page, seq, fromText);
+      notInCopy(err, named, fromText);
       return;
     }
     if (!(err instanceof WasmLoadError)) setStatus(err.message, true);
@@ -770,7 +808,7 @@ async function doResolve(reporter, volume, page, seq = null, pin = null, cite = 
       }
       showLanding();
       setStatus(err.message, true);
-      landingBox.fill(fromText || '', { reporter, volume, page, seq });
+      landingBox.fill(fromText || '', named);
     }
   } finally {
     if (load.current()) landingBtn.disabled = false;
@@ -828,6 +866,43 @@ function showKeyNotice(msg) {
   keyNotice.classList.toggle('hidden', !msg);
 }
 
+// Opens `/k/<key>/`: the CAP file its ledger row names. `seq` and `extra` are openAddress's.
+async function openKey(at, seq, extra) {
+  setStatus('Looking up the case key...', false);
+  let hit;
+  try {
+    hit = await resolveKey(at.key);
+  } catch (e) {
+    if (seq !== addressSeq) return;
+    console.warn('Key lookup failed:', e);
+    notFound(`Couldn't reach the key ledger to look up ${at.key}. Check your connection and try again.`);
+    return;
+  }
+  if (seq !== addressSeq) return;
+  if (!hit.found) {
+    notFound(`stare.pub has no case with the key ${at.key}. A decision that's held for review or `
+      + 'that the key rules refuse has no key yet; try its citation instead.');
+    return;
+  }
+  // A replaced key names its decision's current key, which the address shows instead.
+  const path = keyPath(hit.current);
+  if (path !== location.pathname) history.replaceState(history.state, '', path + location.hash);
+  const printing = pickPrinting(hit.decision?.sources, hit.current);
+  if (!printing) {
+    const cl = clusters(hit.decision?.sources);
+    notFound(`The decision ${hit.current} has no printing stare.pub holds`
+      + (cl.length ? ` yet; its CourtListener record is https://www.courtlistener.com/opinion/${cl[0]}/.` : '.'));
+    return;
+  }
+  setRoute(path, SITE + path);
+  routeDecision = hit.decision ? { sources: hit.decision.sources || [], merged: hit.merged || [] } : null;
+  if (hit.provisional) {
+    showKeyNotice('This key is provisional: trustworthy sources disagree about a fact it is computed from, '
+      + 'so it may be corrected.');
+  }
+  doResolveFile(printing.reporter, printing.volume, printing.file, extra);
+}
+
 // Opens a permanent address (#283): `/k/<key>/` from the minted-key ledger, `/c/.../` from
 // the per-volume index like a typed citation. `at` is parseCasePath's; `extra`, the hash's
 // params, for a place in the case (`/k/<key>/#a2d/31/647-01~c=3`).
@@ -843,56 +918,23 @@ async function openAddress(at, extra = null) {
     return;
   }
   if (at.kind === 'd') {
-    openDecision(at, seq);
+    openDecision(at, seq, extra);
     return;
   }
   landing.classList.add('hidden');
   resolved.classList.remove('hidden');
   showKeyNotice(null);
-  let target;
-  if (at.kind === 'c') {
-    // The index has no jurisdiction level yet (D97): a reporter's jurisdiction is the one
-    // its PDFs are filed under, and an address with another is corrected to it.
-    const jurisdiction = pdfJurisdiction(at.reporter);
-    const path = citationPath(jurisdiction, at.reporter, at.volume, at.page, at.n);
-    if (path !== location.pathname) history.replaceState(history.state, '', path + location.hash);
-    setRoute(path, SITE + path);
-    target = { reporter: at.reporter, volume: at.volume, page: at.page, seq: at.n };
-  } else {
-    setStatus('Looking up the case key...', false);
-    let hit;
-    try {
-      hit = await resolveKey(at.key);
-    } catch (e) {
-      if (seq !== addressSeq) return;
-      console.warn('Key lookup failed:', e);
-      notFound(`Couldn't reach the key ledger to look up ${at.key}. Check your connection and try again.`);
-      return;
-    }
-    if (seq !== addressSeq) return;
-    if (!hit.found) {
-      notFound(`stare.pub has no case with the key ${at.key}. A decision that's held for review or `
-        + 'that the key rules refuse has no key yet; try its citation instead.');
-      return;
-    }
-    // A replaced key names its decision's current key, which the address shows instead.
-    const path = keyPath(hit.current);
-    if (path !== location.pathname) history.replaceState(history.state, '', path + location.hash);
-    const printing = pickPrinting(hit.decision?.sources, hit.current);
-    if (!printing) {
-      const cl = clusters(hit.decision?.sources);
-      notFound(`The decision ${hit.current} has no printing stare.pub holds`
-        + (cl.length ? ` yet; its CourtListener record is https://www.courtlistener.com/opinion/${cl[0]}/.` : '.'));
-      return;
-    }
-    setRoute(path, SITE + path);
-    routeDecision = hit.decision ? { sources: hit.decision.sources || [], merged: hit.merged || [] } : null;
-    if (hit.provisional) {
-      showKeyNotice('This key is provisional: trustworthy sources disagree about a fact it is computed from, '
-        + 'so it may be corrected.');
-    }
-    target = printing;
+  if (at.kind === 'k') {
+    openKey(at, seq, extra);
+    return;
   }
+  // The index has no jurisdiction level yet (D97): a reporter's jurisdiction is the one
+  // its PDFs are filed under, and an address with another is corrected to it.
+  const jurisdiction = pdfJurisdiction(at.reporter);
+  const path = citationPath(jurisdiction, at.reporter, at.volume, at.page, at.n);
+  if (path !== location.pathname) history.replaceState(history.state, '', path + location.hash);
+  setRoute(path, SITE + path);
+  const target = { reporter: at.reporter, volume: at.volume, page: at.page, seq: at.n };
   landingInput.value = `${target.reporter} ${target.volume} ${target.page}`;
   landingRoute.update();
   // A place in the case the hash names, when it's the case the address opens.
@@ -905,8 +947,8 @@ async function openAddress(at, extra = null) {
 
 // Opens `/d/<id>/` (decisionroute.js) from the live index build's decision-route table: a
 // CourtListener record no citation reaches, or, for a decision the ledger joined such a
-// record to, its CAP printing. `seq` is openAddress's.
-async function openDecision(at, seq) {
+// record to, its CAP printing. `seq` and `extra` are openAddress's.
+async function openDecision(at, seq, extra) {
   landing.classList.add('hidden');
   resolved.classList.remove('hidden');
   showKeyNotice(null);
@@ -941,9 +983,7 @@ async function openDecision(at, seq) {
       sources: [...hit.cap.sources, ...(hit.cap.clusters || []).map((c) => `cl-cluster:${c}`)],
       merged: [],
     };
-    landingInput.value = `${printing.reporter} ${printing.volume} ${printing.page}`;
-    landingRoute.update();
-    doResolve(printing.reporter, printing.volume, printing.page, printing.seq);
+    doResolveFile(printing.reporter, printing.volume, printing.file, extra);
     return;
   }
   // No case hash names the record, so the route's hash is one that names no case: a case

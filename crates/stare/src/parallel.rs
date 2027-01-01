@@ -217,7 +217,7 @@ pub fn page_case_refs(
         } else if let Some((folder, file)) = e.cap_case() {
             cap = true;
             push(
-                numbered(file_seq(file)),
+                numbered(crate::idx::file_seq(file)),
                 cap_ref(slug, folder.unwrap_or(volume), file),
             );
         }
@@ -235,16 +235,6 @@ pub fn page_case_refs(
         }
     }
     cases
-}
-
-// The sequence a case file ends with (`0647-02` is 2), else 1.
-fn file_seq(case_file: &str) -> u32 {
-    match case_file.rsplit_once('-') {
-        Some((_, n)) if !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => {
-            n.parse().unwrap_or(1).max(1)
-        }
-        _ => 1,
-    }
 }
 
 /// The case a citation found at its own page opens, as the site's `caseIdentity` names

@@ -1089,9 +1089,9 @@ test('short cites and Id.s in a case link to their antecedent\'s case (#120)', a
   await expect(page.locator('#sidebar [role="status"]')).toHaveText(/^\d+ cited cases? found \(\d+ resolvable\)(, \d+ statutes?)?(, \d+ other)?(, \d+ needs? review)?$/);
 
   const roe = page.locator('#reader a.cite-link', { hasText: '997 P.2d at 1023' });
-  await expect(roe).toHaveAttribute('href', '#p2d/997/1021@1023');
+  await expect(roe).toHaveAttribute('href', '/#p2d/997/1021@1023');
   await expect(roe).toHaveAttribute('title', 'Refers to 997 P.2d 1021, at 1023');
-  await expect(page.locator('#reader a.cite-link[href="#p2d/997/1023"]')).toHaveCount(0);
+  await expect(page.locator('#reader a.cite-link[href="/#p2d/997/1023"]')).toHaveCount(0);
   // The short cite is one of Roe's places, listed under Roe (#159).
   await expect(page.locator('#sidebar .cited-case', { hasText: '997 P.2d at 1023' })).toHaveCount(0);
   await expect(roe).toHaveAttribute('data-cite-form', 'short');
@@ -1403,7 +1403,7 @@ test.describe('the unified per-volume index', () => {
     await expect(page.locator('#reader .reader-author')).toHaveText(['Saylor', 'Wecht']);
     // Its citations are found and linked like a CAP case's.
     await expect(page.locator('#sidebar [role="status"]')).toHaveText('1 cited case found (1 resolvable)');
-    await expect(page.locator('#reader a.cite-link', { hasText: '31 A.2d 647' })).toHaveAttribute('href', '#a2d/31/647');
+    await expect(page.locator('#reader a.cite-link', { hasText: '31 A.2d 647' })).toHaveAttribute('href', '/#a2d/31/647');
     // No scans and no volume PDF for a record.
     await expect(page.locator('#tab-pdf')).toBeHidden();
     await expect(page.locator('#tab-pages')).toBeHidden();
@@ -1606,7 +1606,7 @@ test.describe('parallel citations (#160)', () => {
       'Also cited as 163 A. 183 (1×) Reported at 163 Md. 481, inferred from the citing text');
     const reprint = page.locator('#check-rendered a.cite-link[data-partner="163 Md. 481"]');
     await expect(reprint).toHaveText('163 A. 183');
-    await expect(reprint).toHaveAttribute('href', '#md/163/481');
+    await expect(reprint).toHaveAttribute('href', '/#md/163/481');
     await expect(reprint).toHaveAttribute('title', '163 A. 183. Reported at 163 Md. 481, inferred from the citing text');
     await expect(page.locator('#check-rendered a.cite-lookup')).toHaveCount(0);
     expect(outside).toEqual([]);
@@ -1620,7 +1620,7 @@ test.describe('parallel citations (#160)', () => {
     await expect(page.locator('#sidebar [role="status"]')).toHaveText(/^\d+ cited cases? found/);
     const reprint = page.locator('#reader a.cite-link[data-partner="128 Neb. 783"]');
     await expect(reprint).toHaveText('260 N.W. 287');
-    await expect(reprint).toHaveAttribute('href', '#neb/128/783');
+    await expect(reprint).toHaveAttribute('href', '/#neb/128/783');
     await expect(reprint).toHaveAttribute('title', '260 N.W. 287. Reported at 128 Neb. 783, inferred from the citing text');
     const e = page.locator('#sidebar .cited-entry', { has: page.locator('.cited-case', { hasText: '128 Neb. 783' }) });
     await expect(e.locator('.cited-also')).toHaveText('Also cited as 260 N.W. 287 (1×) Reported at 128 Neb. 783, inferred from the citing text');
@@ -1638,7 +1638,7 @@ test.describe('parallel citations (#160)', () => {
     await expect(page.locator('#check-cite-list .cited-also')).toHaveText(EITHER('163 A. 183', '163 Md. 481'));
     await expect(page.locator('#check-rendered a.cite-review')).toHaveCount(0);
     const reprint = page.locator('#check-rendered a.cite-link', { hasText: '163 A. 183' });
-    await page.goto(`/${await reprint.getAttribute('href')}`);
+    await page.goto(await reprint.getAttribute('href'));
     await expect(page).toHaveURL(/#md\/163\/481-01$/);
     await expect(page.locator('#topbar-case')).toHaveText('Murray v. Hurst');
   });
@@ -1652,14 +1652,14 @@ test.describe('parallel citations (#160)', () => {
     await page.click('#check-btn');
 
     const link = page.locator('#check-rendered a.cite-link', { hasText: '421 U.S. 1002' });
-    await expect(link).toHaveAttribute('href', '#us/421/1002-11');
+    await expect(link).toHaveAttribute('href', '/#us/421/1002-11');
     await expect(link).toHaveAttribute('title', '421 U.S. 1002. Matched by case name among the 12 cases on this page');
     const e = page.locator('#check-cite-list .cited-entry', { has: page.locator('.cited-case', { hasText: '421 U.S. 1002' }) });
     await expect(e.locator('.cited-by-name')).toHaveText('Matched by case name among the 12 cases on this page');
     await expect(e.locator('a.cited-case-link')).toHaveAttribute('href', /#us\/421\/1002-11$/);
     // The other citation is at a page one case starts on, and says nothing of names.
     await expect(page.locator('#check-cite-list .cited-by-name')).toHaveCount(1);
-    await page.goto(`/${await link.getAttribute('href')}`);
+    await page.goto(await link.getAttribute('href'));
     await expect(page.locator('#topbar-case')).toHaveText('Daye v. Bounds');
   });
 
@@ -1675,14 +1675,14 @@ test.describe('parallel citations (#160)', () => {
 
     const note = "Matched by case name among the 12 cases on the official page, 455 U.S. 989; the cases its parallel citations share don't include it";
     const link = page.locator('#check-rendered a.cite-link', { hasText: '455 U.S. 989' });
-    await expect(link).toHaveAttribute('href', '#us/455/989-02');
+    await expect(link).toHaveAttribute('href', '/#us/455/989-02');
     await expect(link).toHaveAttribute('title', `455 U.S. 989. ${note}`);
     for (const raw of ['102 S. Ct. 1612', '71 L. Ed. 2d 848']) {
-      await expect(page.locator('#check-rendered a.cite-link', { hasText: raw })).toHaveAttribute('href', '#us/455/989-02');
+      await expect(page.locator('#check-rendered a.cite-link', { hasText: raw })).toHaveAttribute('href', '/#us/455/989-02');
     }
     const e = page.locator('#check-cite-list .cited-entry', { has: page.locator('.cited-case', { hasText: '455 U.S. 989' }) });
     await expect(e.locator('.cited-by-name')).toHaveText(note);
-    await page.goto(`/${await link.getAttribute('href')}`);
+    await page.goto(await link.getAttribute('href'));
     await expect(page.locator('#topbar-case')).toHaveText('Connecticut v. Gordon');
   });
 
@@ -1698,14 +1698,14 @@ test.describe('parallel citations (#160)', () => {
 
     const note = "Matched by case name among the 15 cases on the official page, 525 U.S. 1179; the case its parallel citations share doesn't fit the name";
     const link = page.locator('#check-rendered a.cite-link', { hasText: '525 U.S. 1179' });
-    await expect(link).toHaveAttribute('href', '#us/525/1179-03');
+    await expect(link).toHaveAttribute('href', '/#us/525/1179-03');
     await expect(link).toHaveAttribute('title', `525 U.S. 1179. ${note}`);
     for (const raw of ['119 S. Ct. 1116', '143 L. Ed. 2d 111']) {
-      await expect(page.locator('#check-rendered a.cite-link', { hasText: raw })).toHaveAttribute('href', '#us/525/1179-03');
+      await expect(page.locator('#check-rendered a.cite-link', { hasText: raw })).toHaveAttribute('href', '/#us/525/1179-03');
     }
     const e = page.locator('#check-cite-list .cited-entry', { has: page.locator('.cited-case', { hasText: '525 U.S. 1179' }) });
     await expect(e.locator('.cited-by-name')).toHaveText(note);
-    await page.goto(`/${await link.getAttribute('href')}`);
+    await page.goto(await link.getAttribute('href'));
     await expect(page.locator('#topbar-case')).toHaveText('Shabazz v. Connecticut');
   });
 
@@ -1720,7 +1720,7 @@ test.describe('parallel citations (#160)', () => {
     await expect(reprint).toHaveAttribute('data-cite-group', await e.getAttribute('data-cite-group'));
     const href = await reprint.getAttribute('href');
     await page.goto('/');
-    await page.goto(`/${href}`);
+    await page.goto(href);
     await expect(page).toHaveURL(/#neb\/128\/783-01$/);
     await expect(page.locator('#topbar-case')).toHaveText(/Pettegrew/);
   });
@@ -1813,7 +1813,7 @@ test.describe('from a cited case to where the text cites it (#159)', () => {
     await expect(reprint).toHaveAttribute('data-cite-group', await e.getAttribute('data-cite-group'));
     const href = await reprint.getAttribute('href');
     await page.goto('/');
-    await page.goto(`/${href}`);
+    await page.goto(href);
     await expect(page).toHaveURL(/#conn\/261\/941-02$/);
     await expect(page.locator('#topbar-case')).toHaveText('Segreto v. City of Bristol');
   });

@@ -66,8 +66,8 @@ describe('a variation', () => {
 
   test('links under the edition it was read as, and says so', async () => {
     const html = await render({ 'ohio-st/127/545': true });
-    assert.match(html, /<a class="cite-link" href="#ohio-st\/127\/545"[^>]*title="127 Ohio 545\. Read as 127 Ohio St\. 545">127 Ohio 545<\/a>/);
-    assert.match(html, /href="#ohio-st\/127\/545@547"[^>]*title="Refers to 127 Ohio 545, at 547">Id\.<\/a>/);
+    assert.match(html, /<a class="cite-link" href="\/#ohio-st\/127\/545"[^>]*title="127 Ohio 545\. Read as 127 Ohio St\. 545">127 Ohio 545<\/a>/);
+    assert.match(html, /href="\/#ohio-st\/127\/545@547"[^>]*title="Refers to 127 Ohio 545, at 547">Id\.<\/a>/);
   });
 
   test('a miss names the edition it looked in', async () => {

@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { test as base, expect } from '@playwright/test';
+import { newTab } from './newtab.js';
 
 const CRK = new URL('../tests/fixtures/crk/', import.meta.url);
 const IDX = new URL('../tests/fixtures/alt-sources/', import.meta.url);
@@ -62,7 +63,7 @@ test('the Pa. printing lists the A.2d printing and the CourtListener record', as
   await expect(rows(page)).toHaveCount(2);
   const printing = rows(page).nth(0);
   await expect(printing.locator('a')).toHaveText('711 A.2d 1003');
-  await expect(printing.locator('a')).toHaveAttribute('href', '#a2d/711/1003-01');
+  await expect(printing.locator('a')).toHaveAttribute('href', '/#a2d/711/1003-01');
   await expect(printing.locator('.alt-source')).toHaveText('CAP');
   const record = rows(page).nth(1);
   await expect(record.locator('a')).toHaveText('Opinion cluster 2162554');
@@ -97,8 +98,22 @@ test("from the key, the ledger lists the A.2d printing's other printing and reco
   await expect(page.locator('#topbar-cite')).toHaveText('711 A.2d 1003');
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).nth(0).locator('a')).toHaveText('pa 551 552');
-  await expect(rows(page).nth(0).locator('a')).toHaveAttribute('href', '#pa/551/552-01');
+  await expect(rows(page).nth(0).locator('a')).toHaveAttribute('href', '/#pa/551/552-01');
   await expect(rows(page).nth(1).locator('a')).toHaveText('Opinion cluster 2162554');
+});
+
+// The address stays the key's while it's open, so a bare `#...` would open the key's own case
+// in a new tab.
+test("a printing opens in a new tab from a key's address too", async ({ page, context }) => {
+  await page.goto(`/k/${KEY}/`);
+  const link = rows(page).nth(0).locator('a');
+  for (const how of [{ modifiers: ['ControlOrMeta'] }, { button: 'middle' }]) {
+    const tab = await newTab(context, () => link.click(how));
+    await expect(tab.locator('#topbar-cite')).toHaveText('711 A.2d 1003');
+    expect(new URL(tab.url()).pathname + new URL(tab.url()).hash).toBe('/#a2d/711/1003-01');
+    await tab.close();
+  }
+  await expect(page.locator('#topbar-cite')).toHaveText('551 Pa. 552');
 });
 
 test('the lookup waits for the case: the text shows while it is held, and nothing moves when it lands', async ({ page }) => {

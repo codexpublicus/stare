@@ -1,0 +1,25 @@
+{
+ "format": "stare-crk-ledger-shard",
+ "format_version": 1,
+ "shard": "us/nj/10",
+ "keys": [
+  {
+   "key": "us/nj/rpt.3-njl-850/1811-09-00",
+   "id": "03jz7qk",
+   "status": "active",
+   "minted": "v2026.11.08",
+   "changed": "v2026.11.08"
+  }
+ ],
+ "decisions": [
+  {
+   "id": "03jz7qk",
+   "key": "us/nj/rpt.3-njl-850/1811-09-00",
+   "sources": [
+    "cap:njl/3/0416-01",
+    "cl-cluster:8094826"
+   ],
+   "created": "v2026.11.08"
+  }
+ ]
+}

@@ -1,0 +1,57 @@
+{
+ "format": "stare-crk-ledger-shard",
+ "format_version": 1,
+ "shard": "us/nj/9",
+ "keys": [
+  {
+   "key": "us/nj/rpt.3-njl-456/1808-11-00",
+   "id": "03jz025",
+   "status": "active",
+   "minted": "v2026.11.08",
+   "changed": "v2026.11.08"
+  },
+  {
+   "key": "us/nj/rpt.3-njl-456/1808-11-00~2",
+   "id": "03jz033",
+   "status": "active",
+   "minted": "v2026.11.08",
+   "changed": "v2026.11.08"
+  },
+  {
+   "key": "us/nj/rpt.3-njl-456/1808-11-00~3",
+   "id": "03jz041",
+   "status": "active",
+   "minted": "v2026.11.08",
+   "changed": "v2026.11.08"
+  }
+ ],
+ "decisions": [
+  {
+   "id": "03jz025",
+   "key": "us/nj/rpt.3-njl-456/1808-11-00",
+   "sources": [
+    "cap:njl/3/0048-02",
+    "cl-cluster:8094461"
+   ],
+   "created": "v2026.11.08"
+  },
+  {
+   "id": "03jz033",
+   "key": "us/nj/rpt.3-njl-456/1808-11-00~2",
+   "sources": [
+    "cap:njl/3/0050-01",
+    "cl-cluster:8094462"
+   ],
+   "created": "v2026.11.08"
+  },
+  {
+   "id": "03jz041",
+   "key": "us/nj/rpt.3-njl-456/1808-11-00~3",
+   "sources": [
+    "cap:njl/3/0051-01",
+    "cl-cluster:8094463"
+   ],
+   "created": "v2026.11.08"
+  }
+ ]
+}

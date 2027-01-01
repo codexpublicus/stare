@@ -23,20 +23,24 @@
 // there; one it has no address for (a record the ledger joined to a CAP decision opens
 // that decision's CAP printing, D208) links to CourtListener.
 //
+// A printing known by its file (the ledger's, an alias's) links to the page its volume's
+// index has it at, its official one (idx.js's placeOfFile), since another case can be
+// officially at the page in the file's name (#377).
+//
 // The lookups run after the case is shown, from the index files' cache (cache.js's `bins`):
 // a citation in a volume not yet read costs that volume's index file, 0.4 to 5 KB.
 
 import { capSource, clusters as clusterSources } from './caseaddress.js';
 import { isClRecord } from './cl.js';
-import { idxEntries } from './idx.js';
+import { idxEntries, placeOfFile } from './idx.js';
 import { foldedInto, hasAliasVolume, hasIdx, holdsVolume, loadManifest } from './manifest.js';
-import { filePage, pageSegment } from './pagekey.js';
+import { isOwn, numberedCases, pickNumbered } from './pagecases.js';
+import { pageSegment } from './pagekey.js';
 import { parseInput } from './resolve.js';
 import { caseHash } from './router.js';
 
 export const COURTLISTENER_OPINION = 'https://www.courtlistener.com/opinion/';
 
-const seqOf = (file) => parseInt(String(file).slice(String(file).lastIndexOf('-') + 1), 10) || 1;
 const capId = (t) => `cap:${t.reporter}/${t.folder}/${t.file}`;
 const sameCase = (a, b) => !!a && !!b && !!a.file && a.reporter === b.reporter
   && String(a.folder) === String(b.folder) && a.file === b.file;
@@ -56,7 +60,7 @@ export function shownOf(result) {
   }
   return {
     reporter: result.reporter, folder: String(result.volume), file: result.caseFile,
-    page: filePage(result.caseFile), cluster: null,
+    page: result.page, cluster: null,
   };
 }
 
@@ -77,7 +81,8 @@ export function ledgerSources(row) {
 /**
  * What a citation opens, from the index entries at its page (idx.js's, null or [] for none):
  * `{ kind: 'self' }` for the printing shown or a citation that opens it; `{ kind: 'cap',
- * targets, via }`, the CAP cases that start there (the alias's one case, with its `via`);
+ * targets, via }`, the CAP cases that start there, with the number each has at the page
+ * (`seq`, pagecases.js), or the alias's one case, with its `via` and no number;
  * `{ kind: 'cl', records }`, CourtListener's records there; or `{ kind: 'missing', reason }`,
  * 'volume' when the index doesn't hold the volume and 'page' when no case starts there.
  * `cited` is `{ reporter, volume, page }`.
@@ -85,16 +90,15 @@ export function ledgerSources(row) {
 export function classifyEntries(entries, cited, shown, held = true) {
   if (!held) return { kind: 'missing', reason: 'volume' };
   if (!entries || entries.length === 0) return { kind: 'missing', reason: 'page' };
-  const first = entries[0];
-  if (first.source === 'cap' && first.reporter) {
-    const target = { reporter: first.reporter, folder: first.folder, file: first.case_file };
-    return sameCase(target, shown) ? { kind: 'self' } : { kind: 'cap', targets: [target], via: first.via || null };
+  const cases = numberedCases(entries, cited.volume);
+  const first = pickNumbered(cases);
+  if (first && !first.own) {
+    const target = { reporter: first.reporter || cited.reporter, folder: first.folder, file: first.file };
+    return sameCase(target, shown) ? { kind: 'self' } : { kind: 'cap', targets: [target], via: first.via };
   }
-  if (first.source === 'cap') {
-    const folder = first.folder || String(cited.volume);
-    const targets = entries
-      .filter((e) => e.source === 'cap' && !e.reporter && (e.folder || null) === (first.folder || null))
-      .map((e) => ({ reporter: cited.reporter, folder, file: e.case_file }));
+  if (first) {
+    const targets = cases.filter((c) => c.own)
+      .map((c) => ({ reporter: cited.reporter, folder: c.folder, file: c.file, seq: c.seq }));
     return targets.some((t) => sameCase(t, shown)) ? { kind: 'self' } : { kind: 'cap', targets, via: null };
   }
   const records = entries.filter((e) => e.source === 'cl');
@@ -109,7 +113,7 @@ export function classifyEntries(entries, cited, shown, held = true) {
  */
 export function pageAliases(entries, shown) {
   if (!shown.file || !Array.isArray(entries)) return [];
-  const own = entries.filter((e) => e.source === 'cap' && !e.reporter);
+  const own = entries.filter(isOwn);
   if (own.length !== 1) return [];
   return entries
     .filter((e) => e.source === 'cap' && e.reporter && /^cl:\d+$/.test(e.via || ''))
@@ -130,9 +134,11 @@ const LEDGER_NOTE = "The key ledger doesn't list this case as a printing of the 
  * `href` is the reader's hash for the printing, CourtListener's page for a record the reader
  * has no address for, or null. `cites` are `{ text, cited, outcome }` (outcome:
  * classifyEntries's, `{ kind: 'unparsed' }` or `{ kind: 'error' }`), `aliases` pageAliases's
- * and `ledger` ledgerSources's.
+ * and `ledger` ledgerSources's. `places` has the address of each printing known by its file,
+ * by capId: placeOfFile's, null for one the index doesn't list, and none for one that
+ * couldn't be looked up; without it (to count the rows) they have no links.
  */
-export function buildRows({ cites = [], aliases = [], ledger = null, shown }) {
+export function buildRows({ cites = [], aliases = [], ledger = null, shown, places = null }) {
   const rows = [];
   const byKey = new Map();
   // The CAP cases the decision is known to be printed as: a page several cases start on
@@ -151,13 +157,22 @@ export function buildRows({ cites = [], aliases = [], ledger = null, shown }) {
     rows.push(r);
     keys.forEach((k) => byKey.set(k, r));
   };
-  const capRow = (t, label, viaOnly, note = null) => {
+  // `cited` is the citation that opens the case, when it starts at that page (`t.seq`).
+  const capRow = (t, label, viaOnly, note = null, cited = null) => {
     if (sameCase(t, shown)) return;
-    const page = filePage(t.file);
-    add([capId(t)], {
-      label: label || `${t.reporter} ${t.folder} ${page}`,
+    const id = capId(t);
+    const at = t.seq ? { page: cited.page, seq: t.seq } : places?.get(id);
+    const name = label || `${t.reporter} ${t.folder} ${at ? at.page : `(file ${t.file})`}`;
+    if (places && !at) {
+      add([id], at === null
+        ? { label: name, source: 'none', note: "stare.pub's index doesn't list this printing" }
+        : { label: name, source: 'unknown', note: "Couldn't check the index for this printing" });
+      return;
+    }
+    add([id], {
+      label: name,
       source: 'cap',
-      href: caseHash(t.reporter, t.folder, page, seqOf(t.file)),
+      href: at ? caseHash(t.reporter, t.folder, at.page, at.seq) : null,
       note: note || (viaOnly ? VIA_NOTE : null),
     }, viaOnly);
   };
@@ -184,7 +199,7 @@ export function buildRows({ cites = [], aliases = [], ledger = null, shown }) {
           : outcome.targets.find((t) => known.has(capId(t)));
         if (pick) {
           const unlisted = ledger && !ledger.printings.some((p) => capId(p) === capId(pick));
-          capRow(pick, text, viaOnly, unlisted ? LEDGER_NOTE : null);
+          capRow(pick, text, viaOnly, unlisted ? LEDGER_NOTE : null, cited);
           if (byKey.has(capId(pick))) byKey.set(citeKey, byKey.get(capId(pick)));
         } else {
           add([citeKey], {
@@ -263,7 +278,7 @@ async function entriesAt(reporter, volume, page) {
     return { held: false, entries: [] };
   }
   let entries = await idxEntries(reporter, number || cited, page);
-  if (entries && number) entries = entries.filter((e) => e.source === 'cap' && !e.reporter && e.folder === cited);
+  if (entries && number) entries = entries.filter((e) => isOwn(e) && e.folder === cited);
   return entries ? { held: true, entries } : null;
 }
 
@@ -296,8 +311,8 @@ export function altSourcesFor(result, ledger = null) {
  * say it on). `ledger` is the decision row the address opened (`{ sources, merged }`), or
  * null. The result's `pageEntries`, the index entries at
  * its page when it was opened there, saves looking them up again. `deps` ({ parse,
- * entriesAt }) replace the parser and the index in tests; `entriesAt(reporter, volume,
- * page)` returns `{ held, entries }` or null.
+ * entriesAt, placeOf }) replace the parser and the index in tests; `entriesAt(reporter,
+ * volume, page)` returns `{ held, entries }` or null, and `placeOf` is placeOfFile.
  */
 export async function findAltSources(result, ledger = null, deps = {}) {
   const parse = deps.parse || parseCite;
@@ -336,8 +351,27 @@ export async function findAltSources(result, ledger = null, deps = {}) {
     }
     aliases = pageAliases(entries, shown);
   }
-  const rows = buildRows({ cites: cites.filter(Boolean), aliases, ledger: ledgerSources(ledger), shown });
+  const row = ledgerSources(ledger);
+  const places = await findPlaces([
+    ...cites.flatMap((c) => c?.outcome.targets || []).filter((t) => !t.seq),
+    ...aliases.map((a) => a.target),
+    ...(row?.printings || []),
+  ].filter((t) => !sameCase(t, shown)), deps.placeOf || placeOfFile);
+  const rows = buildRows({ cites: cites.filter(Boolean), aliases, ledger: row, shown, places });
   return { rows, incomplete: aliasesFailed || rows.some((r) => r.source === 'unknown'), aliasesFailed };
+}
+
+// buildRows's `places` for `targets`, each looked up once.
+async function findPlaces(targets, placeOf) {
+  const places = new Map();
+  await Promise.all([...new Map(targets.map((t) => [capId(t), t]))].map(async ([id, t]) => {
+    try {
+      places.set(id, await placeOf(t.reporter, t.folder, t.file));
+    } catch (e) {
+      console.info(`Couldn't read the page of ${id}:`, e);
+    }
+  }));
+  return places;
 }
 
 const SOURCE_LABEL = {
@@ -355,11 +389,15 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-/** One row's list item. */
+/**
+ * One row's list item. A link to one of stare.pub's cases is from the root, as the links in
+ * the text are, so a new tab opened from a permanent address's page shows that case.
+ */
 export function rowHtml(row) {
+  const href = row.href?.startsWith('#') ? `/${row.href}` : row.href;
   const title = row.note ? ` title="${esc(row.note)}"` : '';
-  const label = row.href
-    ? `<a class="alt-link" href="${esc(row.href)}"${row.external ? ' target="_blank" rel="noopener"' : ''}${title}>${esc(row.label)}</a>`
+  const label = href
+    ? `<a class="alt-link" href="${esc(href)}"${row.external ? ' target="_blank" rel="noopener"' : ''}${title}>${esc(row.label)}</a>`
     : `<span class="alt-text"${title}>${esc(row.label)}</span>`;
   const sourceTitle = SOURCE_TITLE[row.source] ? ` title="${esc(SOURCE_TITLE[row.source])}"` : '';
   return `<li class="alt-item alt-${row.source}">${label} <span class="alt-source"${sourceTitle}>${esc(SOURCE_LABEL[row.source] || '')}</span></li>`;
@@ -402,6 +440,13 @@ export function fillAltSources(el, found) {
   if (!status || !list) return null;
   const rows = found?.rows || [];
   list.innerHTML = rows.map(rowHtml).join('');
+  // A plain click moves the page to the case without loading it again, as a hash does.
+  list.onclick = (e) => {
+    const href = e.target.closest?.('a')?.getAttribute('href');
+    if (!href?.startsWith('/#') || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    window.location.hash = href.slice(1);
+  };
   let text = '';
   if (!found) text = ALT_FAILED;
   else if (found.aliasesFailed) text = rows.length ? ALT_PARTIAL : ALT_FAILED;

@@ -87,3 +87,11 @@ with only the `us/dc` and `us/pa` courts' shard lists, and two shards, stored as
 made up: `us/dc/69/1943-05-11~9`, a `replaced` key whose `current` is
 `us/dc/69/1943-05-11` (D'Elia & Marks Co. v. Lyon, 31 A.2d 647), since the first version
 replaced no key. Its stem is the active key's, so it's in the same shard.
+
+## `official-pages/`
+
+For a case whose scan page is another case's official page
+([stare#377](https://github.com/codexpublicus/stare/issues/377)). `njl-3.idx` is part of
+`njl/3.idx.gz` from index build v2026.11.05.3, uncompressed, its lines unchanged: the pages up to
+55, 405 to 420, 454, 456 and 459, and from 838. `latest.json` and the three shards are cut from
+the key ledger's v2026.11.08, with the rows of the cases the tests open.

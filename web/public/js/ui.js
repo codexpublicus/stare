@@ -92,7 +92,7 @@ function citationStatusParts(caseData, detectedCitations, citationStatus, groups
     // listed or counted. Only http(s) URLs are ever linked.
     // One entry per cited case (#159), with its full citations, short forms
     // and parallel citations together.
-    const caseHref = (c) => `${window.location.pathname}#${c.slug}/${c.volume}/${c.page}${seqSuffix(c.seq)}`;
+    const caseHref = (c) => `/#${c.slug}/${c.volume}/${c.page}${seqSuffix(c.seq)}`;
     const cases = groups || groupCitations(null, detectedCitations);
     listHtml = citedListHtml(cases, caseHref);
     totalCites = cases.length;
@@ -352,16 +352,18 @@ export function reportError(host, where, err, { message = null, retry = null } =
   showNotice(host, message || `${where} failed: ${why}`, { retry });
 }
 
-export function renderMultiNotice(el, allCases, currentFile, onSwitch) {
+export function renderMultiNotice(el, allCases, currentFile, onSwitch, hrefOf = () => '#') {
   if (allCases.length <= 1) { el.innerHTML = ''; return; }
   const links = allCases.map(f =>
     f === currentFile
       ? `<strong>${f}</strong>`
-      : `<a href="#" class="multi-link" data-case="${f}">${f}</a>`
+      : `<a href="${esc(hrefOf(f))}" class="multi-link" data-case="${f}">${f}</a>`
   ).join(' | ');
   el.innerHTML = `<div class="multi-notice">${allCases.length} cases start on this page: ${links}</div>`;
   el.querySelectorAll('.multi-link').forEach(a => {
     a.addEventListener('click', (e) => {
+      // A modified click opens the case's own address, where it has one.
+      if ((e.ctrlKey || e.metaKey || e.shiftKey) && a.getAttribute('href') !== '#') return;
       e.preventDefault();
       onSwitch(a.dataset.case);
     });

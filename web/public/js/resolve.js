@@ -2,11 +2,12 @@ import { cacheGet, cacheSet, fetchCached, fetchCachedText } from './cache.js';
 import { indexUrl, zipUrl } from './sources.js';
 import { hasFeature, requireFeature } from './mirror.js';
 import { ClRecordError, fetchClRecord } from './cl.js';
-import { idxEntries, idxZipHint, readIdx, volumeCaseFiles } from './idx.js';
+import { idxEntries, idxZipHint, readIdx, readVolume, volumeCaseFiles } from './idx.js';
 import {
   citedSlug, foldedInto, hasIdx, indexPath, isVolumeKey, loadManifest, volumeCandidates,
 } from './manifest.js';
 import { loadWasm, WasmLoadError } from './wasm.js';
+import { casePlaces, fileSeq, isOfficialVia, isOwn, numberedCases, pickNumbered } from './pagecases.js';
 import { citedPage, filePage, labelCases, pageKey } from './pagekey.js';
 import { parseSpan, readSpanText, spanKey, SpanError } from './zipspan.js';
 
@@ -212,10 +213,10 @@ export async function resolve(reporter, citedVolume, page, onStatus, seq = null)
     const number = foldedInto(manifest, reporter, cited);
     // The case's span when its line has one (one Range request), else its whole zip.
     readIdx(reporter, number || cited, 0)
-      .then((bytes) => idxZipHint(bytes, page, number ? cited : null))
+      .then((bytes) => idxZipHint(bytes, page, number ? cited : null, { volume: cited, seq }))
       .then((hint) => {
         if (!hint || !hasFeature('text')) return;
-        const span = seq === null || seq === 1 ? parseSpan(hint.zip) : null;
+        const span = parseSpan(hint.zip);
         if (span) fetchSpanText(hint.reporter || reporter, hint.folder || cited, span).catch(() => {});
         else if (!hint.zip) fetchZip(hint.reporter || reporter, hint.folder || cited);
       })
@@ -229,14 +230,87 @@ export async function resolve(reporter, citedVolume, page, onStatus, seq = null)
       if (e instanceof WasmLoadError) throw e;
       throw new Error(`Couldn't reach the server. Check your connection and try again.`);
     }
-    if (entries && number) {
-      entries = entries.filter((e) => e.source === 'cap' && !e.reporter && e.folder === cited);
-    }
-    if (entries) return resolveEntries(reporter, cited, page, entries, onStatus, seq);
+    if (entries) return resolveEntries(reporter, cited, page, entries, onStatus, seq, !!number);
   }
 
   const { volume, allCases } = await locateCases(reporter, cited, page, onStatus);
-  return resolveCap(reporter, volume, page, allCases, onStatus, seq);
+  const cases = filesAsCases(allCases, volume);
+  return resolveCap(reporter, volume, page, cases, pickNumbered(cases, seq), onStatus);
+}
+
+// The .bin and .multi files' cases at a page, as numberedCases gives the unified index's.
+const filesAsCases = (files, folder) => files.map((file) => ({
+  file, folder, reporter: null, seq: fileSeq(file), own: true, via: null, zip: null,
+}));
+
+/**
+ * The case in CAP's file `file` of `<reporter>/<folder>.zip` (#377), for whatever names a case
+ * by its file: a permanent address (the key ledger's and the decision-route table's sources),
+ * the previous and next buttons, an alias's target. It opens that file or throws, and never
+ * another case: the page isn't read from the file's name, which has the scan's page, but from
+ * the file's line in its volume's index, the official page's when it has one. The result is
+ * resolve()'s, with `places`, every address that opens the case (pagecases.js's casePlaces),
+ * the first being the result's own `page` and `seq`.
+ *
+ * The index file is the one the previous and next buttons read, and it's read in JS, so this
+ * makes the requests resolve() does and doesn't wait for the WASM, or for a split volume's
+ * later parts, to start the case's.
+ *
+ * `deps` ({ manifest, readIdx, readSpan, wasm, locateCases }) are injectable for tests.
+ */
+export async function resolveFile(reporter, folder, file, onStatus, deps = {}) {
+  onStatus('Loading...');
+  if (!deps.wasm) ensureWasm().catch(() => {});
+  const cited = String(folder);
+  const manifest = deps.manifest || await loadManifest();
+  if (hasIdx(manifest)) {
+    onStatus('Fetching index...');
+    const volume = foldedInto(manifest, reporter, cited) || cited;
+    let index;
+    try {
+      // Every line of a file has its span, so the case starts on the first part that has one.
+      let started = false;
+      const onPart = (part) => {
+        const line = started || !hasFeature('text') ? null
+          : part.find((e) => isOwn(e) && (e.folder || volume) === cited && e.case_file === file && parseSpan(e.zip));
+        if (!line) return;
+        started = true;
+        (deps.readSpan || fetchSpanText)(reporter, cited, parseSpan(line.zip)).catch(() => {});
+      };
+      index = await readVolume(reporter, volume, { ...deps, onPart });
+    } catch {
+      throw new Error(`Couldn't reach the server. Check your connection and try again.`);
+    }
+    if (index) {
+      // A later part that didn't come costs only the cases it alone lists. A case listed in
+      // the others opens where they have it: no other case is officially at a page with its
+      // line, and the official page's line, when it's in the lost part, adds only an address.
+      const places = casePlaces(index.entries, volume, cited, file);
+      if (!places.length && index.lost) throw new Error(`Couldn't reach the server. Check your connection and try again.`);
+      if (!places.length) throw new NotListedError();
+      const [at] = places;
+      const there = numberedCases(at.entries, cited, volume !== cited);
+      const pick = pickNumbered(there, at.seq);
+      // A case listed after another folder's own is shown alone.
+      const cases = pick.own ? there.filter((c) => c.own) : [pick];
+      const result = await resolveCap(reporter, cited, at.page, cases, pick, onStatus, deps);
+      return { ...result, places, pageEntries: at.entries };
+    }
+  }
+  // A build, or a volume, from before the unified index, which knew no official pages.
+  const page = filePage(file);
+  const { volume, allCases } = await (deps.locateCases || locateCases)(reporter, cited, page, onStatus);
+  const cases = filesAsCases(allCases, volume);
+  const pick = volume === cited && cases.find((c) => c.file === file);
+  if (!pick) throw new NotListedError();
+  return { ...await resolveCap(reporter, cited, page, cases, pick, onStatus, deps), places: [{ page, seq: pick.seq, first: pick === cases[0], via: null }] };
+}
+
+class NotListedError extends Error {
+  constructor() {
+    super("stare.pub's index doesn't list the case this link names, so it can't be opened here. Try its citation instead.");
+    this.name = 'NotListedError';
+  }
 }
 
 // The CAP cases at `page` from the .bin and .multi files, for a build or volume without
@@ -263,85 +337,69 @@ async function locateCases(reporter, cited, page, onStatus) {
   return { volume, allCases };
 }
 
-// The case at a page from the unified index's entries there (the volume's own CAP
-// cases, then aliases, then CourtListener's records): the first entry decides. CAP's
-// cases at the page in the first entry's folder are its `allCases`; an alias (#151)
-// resolves to the case it names, in its own reporter and folder, with `alias` on the
-// result saying what was cited and where the alias came from; CourtListener's records,
-// when neither is there.
-async function resolveEntries(reporter, cited, page, entries, onStatus, seq) {
-  const pick = pickEntries(reporter, cited, page, entries);
+// The case at a page from the unified index's entries there: the `seq`th of the volume's own
+// CAP cases, at the scan's page or their official one (numberedCases), or the first; a case
+// in another volume that an alias (#151) names, which opens by its file (resolveFile) at its
+// own volume's address, with `alias` on the result saying what was cited and where the alias
+// came from; or, with neither there, CourtListener's records.
+async function resolveEntries(reporter, cited, page, entries, onStatus, seq, folded = false) {
+  const pick = pickEntries(reporter, cited, page, entries, seq, folded);
   if (pick.source === 'cl') return resolveCl(reporter, cited, page, pick.records, onStatus, seq);
-  const result = await resolveCap(
-    pick.reporter, pick.volume, pick.page, pick.allCases, onStatus, pick.alias ? null : seq, pick.spans,
-  );
-  if (pick.alias) return { ...result, alias: pick.alias };
+  if (!pick.at.own) {
+    const result = await resolveFile(pick.reporter, pick.volume, pick.at.file, onStatus);
+    // The volume's own case in another of its folders wasn't cited as anything else.
+    if (isOwn(pick.at.entry)) return result;
+    return { ...result, allCases: [pick.at.file], alias: aliasAt(reporter, cited, page, pick.at.via) };
+  }
+  const result = await resolveCap(reporter, pick.volume, page, pick.cases, pick.at, onStatus);
   // The page's entries, for the case's other printings (altsources.js).
   return { ...result, pageEntries: entries };
 }
 
+const aliasAt = (reporter, volume, page, via) => ({ via: via || null, reporter, volume, page });
+
 // What resolveEntries opens for a page's entries, without reading it: `{ source: 'cap',
-// reporter, volume, page, allCases, spans, alias }` (`alias` null for the volume's own
-// cases) or `{ source: 'cl', records }`. Throws when there are none.
-function pickEntries(reporter, cited, page, entries) {
-  if (entries.length === 0) {
-    throw new Error(`No case starts at page ${page} in ${reporter} vol. ${cited}.`);
-  }
-  const first = entries[0];
-  if (first.source === 'cap' && first.reporter) {
-    const targetPage = filePage(first.case_file);
-    return {
-      source: 'cap', reporter: first.reporter, volume: first.folder,
-      page: targetPage === null ? page : targetPage, allCases: [first.case_file],
-      spans: new Map([[first.case_file, first.zip]]),
-      alias: { via: first.via || null, reporter, volume: cited, page },
-    };
-  }
-  if (first.source === 'cap') {
-    const folder = first.folder || null;
-    const own = entries.filter((e) => e.source === 'cap' && !e.reporter && (e.folder || null) === folder);
-    return {
-      source: 'cap', reporter, volume: folder || cited, page, allCases: own.map((e) => e.case_file),
-      spans: new Map(own.map((e) => [e.case_file, e.zip])), alias: null,
-    };
-  }
-  return { source: 'cl', records: entries.filter((e) => e.source === 'cl') };
+// reporter, volume, cases, at }` (`cases` the volume's own at the page, `at` the one to
+// open, numberedCases's) or `{ source: 'cl', records }`. Throws when there are none.
+// `folded` when `cited` is a CAP folder whose lines are in another volume's file.
+function pickEntries(reporter, cited, page, entries, seq, folded = false) {
+  const cases = numberedCases(entries, cited, folded);
+  const at = pickNumbered(cases, seq);
+  if (at) return { source: 'cap', reporter: at.reporter || reporter, volume: at.folder, cases: cases.filter((c) => c.own), at };
+  const records = folded ? [] : entries.filter((e) => e.source === 'cl');
+  if (!records.length) throw new Error(`No case starts at page ${page} in ${reporter} vol. ${cited}.`);
+  return { source: 'cl', records };
 }
 
-// The `seq`th of a page's case files, or the first: `{ caseFile, seq }`. The sequence
-// number is after the file name's last hyphen ("1114-1140-02").
-function pickCase(allCases, seq) {
-  const seqOf = (f) => parseInt(f.slice(f.lastIndexOf('-') + 1), 10);
-  if (seq !== null && seq > 0) {
-    const target = allCases.find((f) => seqOf(f) === seq);
-    if (target) return { caseFile: target, seq };
-  }
-  return { caseFile: allCases[0], seq: seqOf(allCases[0]) || 1 };
-}
-
-// A CAP case: the `seq`th of `allCases` (the page's case files), or the first. `spans`
-// maps the case files to their lines' zip spans (D180), where the index has them; with
-// one, the case is read with one Range request (zipspan.js) and the result has no
+// A CAP case: `at`, one of `cases`, its page's (numberedCases's). The result names them all
+// (`cases`, and their files, `allCases`), and `alias` says when the page is the case's
+// official one and the scan has it on another. Where the index has the lines' zip spans
+// (D180) the case is read with one Range request (zipspan.js) and the result has no
 // `zipData` but `zip`, which reads the rest of the zip by range when it's wanted
 // (spanZip). Without a span, or when the span read fails or the server answers it with
 // something other than those bytes, the whole zip is fetched as before (a 200 with the
 // whole zip is taken as that).
-async function resolveCap(reporter, volume, page, allCases, onStatus, seq, spans = null) {
+async function resolveCap(reporter, volume, page, cases, at, onStatus, deps = {}) {
   // A copy of stare.pub without the case text (tier 1) says so in place (main.js).
   requireFeature('text');
   onStatus('Fetching case data...');
 
-  const { caseFile: activeCaseFile, seq: activeSeq } = pickCase(allCases, seq);
-
-  const base = { reporter, volume, page, caseFile: activeCaseFile, seq: activeSeq, allCases };
+  const activeCaseFile = at.file;
+  const spans = new Map(cases.map((c) => [c.file, c.zip]));
+  const base = {
+    reporter, volume, page, caseFile: activeCaseFile, seq: at.seq, allCases: cases.map((c) => c.file), cases,
+    alias: isOfficialVia(at.via) ? aliasAt(reporter, volume, page, at.via) : null,
+  };
   let zipData = null;
   // A zip already in memory (a prefetch for a line with no span, a page view's) has it.
   if (zipFetch?.key !== `${reporter}/${volume}.zip`) {
     // The index file a folder's lines are in: its own, or the number a split folder is
     // folded into (`138` for `138-2`).
-    const fileVolume = spans ? foldedInto(await loadManifest(), reporter, volume) : null;
+    const fileVolume = foldedInto(deps.manifest || await loadManifest(), reporter, volume);
     const got = await readBySpan(reporter, volume, activeCaseFile, spans, fileVolume, {
-      onStatus, wasm: async () => ensureWasm(),
+      onStatus, wasm: deps.wasm || (async () => ensureWasm()),
+      ...(deps.readSpan ? { readSpan: deps.readSpan } : {}),
+      ...(deps.readIdx ? { volumeCaseFiles: (r, v, f) => volumeCaseFiles(r, v, f, deps) } : {}),
     });
     if (got?.whole) zipData = got.whole;
     else if (got) return { ...base, ...got };
@@ -350,7 +408,7 @@ async function resolveCap(reporter, volume, page, allCases, onStatus, seq, spans
   if (!zipData) {
     try {
       zipData = await fetchZip(reporter, volume);
-    } catch (e) {
+    } catch {
       throw new Error(`Couldn't reach the server. Check your connection and try again.`);
     }
   }
@@ -513,23 +571,21 @@ async function readPreview(reporter, cited, page, seq, deps) {
   let pick = null;
   if (hasIdx(manifest)) {
     const number = foldedInto(manifest, reporter, cited);
-    let entries = await (deps.idxEntries || idxEntries)(reporter, number || cited, page);
-    if (entries && number) {
-      entries = entries.filter((e) => e.source === 'cap' && !e.reporter && e.folder === cited);
-    }
-    if (entries) pick = pickEntries(reporter, cited, page, entries);
+    const entries = await (deps.idxEntries || idxEntries)(reporter, number || cited, page);
+    if (entries) pick = pickEntries(reporter, cited, page, entries, seq, !!number);
   }
   if (!pick) {
     const { volume, allCases } = await (deps.locateCases || locateCases)(reporter, cited, page, () => {});
-    pick = { source: 'cap', reporter, volume, allCases, spans: null, alias: null };
+    const cases = filesAsCases(allCases, volume);
+    pick = { source: 'cap', reporter, volume, cases, at: pickNumbered(cases, seq) };
   }
   let data;
   if (pick.source === 'cl') {
     const n = seq !== null && seq > 0 && seq <= pick.records.length ? seq : 1;
     data = await (deps.fetchClRecord || fetchClRecord)(pick.records[n - 1]);
   } else {
-    const { caseFile } = pickCase(pick.allCases, pick.alias ? null : seq);
-    const zip = spanZip(pick.reporter, pick.volume, pick.spans, null, {
+    const caseFile = pick.at.file;
+    const zip = spanZip(pick.reporter, pick.volume, new Map([[caseFile, pick.at.zip]]), null, {
       readSpan: deps.readSpan || readCaseSpan,
       ...(deps.wasm ? { wasm: deps.wasm } : {}),
       ...(deps.zipFileText ? { zipFileText: deps.zipFileText } : {}),

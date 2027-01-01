@@ -104,7 +104,7 @@ describe('inline citations', () => {
     assert.match(html,
       /<a class="cite-lookup" href="https:\/\/www\.courtlistener\.com\/c\/U\.S\.\/598\/175\/" target="_blank" rel="noopener noreferrer" title="Not in stare.pub: may be at CourtListener">598 U\.S\. 175<\/a>/);
     // stare.pub's own link keeps its class and has no target or rel.
-    assert.match(html, /<a class="cite-link" href="#us\/138\/529"[^>]*>138 U\.S\. 529<\/a>/);
+    assert.match(html, /<a class="cite-link" href="\/#us\/138\/529"[^>]*>138 U\.S\. 529<\/a>/);
     assert.doesNotMatch(html, /class="cite-link[^"]*"[^>]*courtlistener/);
   });
 

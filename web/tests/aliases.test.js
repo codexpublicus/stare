@@ -185,7 +185,7 @@ describe('display', () => {
     const text = 'See 260 N.W. 287.';
     const occ = [{ raw: info.raw, key: info.key, pin: null, start: 4, end: 16 }];
     const [p] = renderTextHtml(text, occ, new Map([[info.key, info]]));
-    assert.match(p, /href="#n-w\/260\/287"/);
+    assert.match(p, /href="\/#n-w\/260\/287"/);
     assert.match(p, /data-via="cl:8077312"/);
     assert.match(p, /title="260 N\.W\. 287\. Resolved through CourtListener&#39;s citation metadata"/);
   });

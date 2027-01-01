@@ -138,6 +138,29 @@ volume's other folder named directly (`a3d 138-2`) is read from its number's fil
 the lines that name that folder. A miss in a volume the index holds is a miss; it never
 links out. The WASM exposes `parse_idx` and `lookup_idx`.
 
+**A case file's page is the scan's** ([stare#377](https://github.com/codexpublicus/stare/issues/377)).
+Never look a case up by the page in its file's name: another case can be officially there.
+`0416-01` in njl/3 is 3 N.J.L. 850, and 3 N.J.L. 416 is `0009-02`. A case known by its file
+(a ledger row, a `/d/` entry, an alias, the previous and next buttons) gets its page from its
+line in the volume's index, the official page's line first. `web/public/js/pagecases.js` is the
+one place that does this on the site (`casePlaces`; `resolveFile` in resolve.js opens the file,
+`placeOfFile` in idx.js gives its address) and `idx::case_address` the one in Rust. At a page
+with several cases (`numberedCases`) a case has the number its file name ends with unless an
+earlier case there has it, and then the lowest one free: `0048-02`, `0050-01` and `0051-01` are
+all officially 3 N.J.L. 456, as `456-02`, `456-01` and `456-03`; the page alone opens the first
+line's. Checked on build v2026.11.05.3: each of its 6,920,598 CAP cases has an address of its
+own that opens it. A label that starts with a digit (`380z`, in 22 Mass.) can't be in an
+address; a case officially there is addressed by its scan's page. The two readers share
+`crates/stare/tests/fixtures/case-addresses.json`; add a line there when either changes.
+
+A split volume's later index part can fail. `resolveFile` and `placeOfFile` then use the parts
+that came (`readVolume`'s `lost` has the error), and a case none of them lists is a server that
+can't be reached, never "not listed".
+
+The reader keeps a permanent address (`/k/`, `/c/`, `/d/`) in the bar, and a bare `#...` link
+there is that address with a place in it. Write a link to a case from the root
+(`/#us/138/529-01`), here and in a self-hosted copy, which is always a site's root.
+
 A labelled page (#154) is a page in every reader: `cai-cas 1 xxix`, `cal-app-4th 15 Supp. 1`
 and a citation citare reads with a label (`1 Cai. Cas. xxix`) resolve in the CLI and on the
 site, and `stare check` and the brief checker look them up. The site's hash carries the
@@ -703,7 +726,7 @@ after the first showed in a median 0.19 to 0.28 s against 0.20 s on a fast conne
 
 A citation's hover preview (#263) reads the cited case the same way, through `casePreview`
 (resolve.js): the case is found from the volume's index as resolve() finds it
-(`pickEntries`, `pickCase`, `locateCases` for a build without the unified index), usually
+(`pickEntries`, `locateCases` for a build without the unified index), usually
 from the `.idx.gz` the citation pass has already read, and its JSON comes from spanZip's
 `caseData`, the code the reader uses for another case of a page: the line's span, else the
 entry out of the zip by range (casenames.js's `zipFileText`). A preview never fetches the
@@ -759,12 +782,17 @@ address moves to it (`history.replaceState`); a key with no row says stare.pub h
 with it (held and refused decisions have no key); a provisional key shows `#key-notice`.
 The decision row's `cap:` sources are the printings: the one a `rpt.<volume>-<slug>-<page>`
 segment names, else the first outside the West regional reporters (`REGIONAL`; the ledger
-doesn't mark the official printing), else the first. A `/c/` address resolves like a typed
+doesn't mark the official printing), else the first. The source names a file, and the reader
+opens that file (`resolveFile`) at its official page or says the index doesn't list it; it
+never opens another case. The key's segment has the official page, so a printing is matched to it
+by volume, and by page only between two in one volume. A `/c/` address resolves like a typed
 citation through the per-volume index; its jurisdiction is corrected to the reporter's
 (`pdfJurisdiction`), since the index has no jurisdiction level yet.
 
 While the case an address opened is shown, the address stays the path, with the case hash
-after it only for a place in the case (`~c=3`, `~v=pdf&p=3`, `@1023`); another case leaves
+after it only for a place in the case (`~c=3`, `~v=pdf&p=3`, `@1023`), with the case's
+official page in it (`#njl/3/850-01~c=3`; its scan's page works too when no other case is
+there); another case leaves
 it for `/#<case>`, and Back returns to it (`setRoute`, `replaceHash` in `router.js`). The
 hash links (`#a2d/31/647-01`) work as before. The page's canonical link is the address
 while it's shown; a `/c/` address has no `/k/` canonical yet, since nothing maps a case
@@ -816,7 +844,9 @@ CourtListener records, from data the reader already reads:
 
 Rows are deduplicated (a printing by its case file, a record by its cluster) and kept in the
 order found, the citations first; the ledger doesn't mark the official printing, so none is
-called official. A printing links to its case hash, a page several cases start on to the page
+called official. A printing known by its file (the ledger's, an alias's) links to its official
+page, read from its volume's index (`placeOfFile`); one the index doesn't list, or whose index
+can't be read, has no link. A printing links to its case hash, a page several cases start on to the page
 unless the ledger or an alias names one of them, a citation that opens a CourtListener record to
 that citation, and a cluster with no such citation to `courtlistener.com/opinion/<cluster>/`. A
 citation stare.pub doesn't hold or can't read is listed without a link; one whose lookup failed

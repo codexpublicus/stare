@@ -96,20 +96,31 @@ describe('the ledger bucket rule', () => {
 
 describe('a decision\'s printing', () => {
   test('reads a CAP source', () => {
-    assert.deepEqual(capSource('cap:a2d/31/0647-01'), { reporter: 'a2d', volume: '31', page: 647, seq: 1, file: '0647-01' });
-    assert.deepEqual(capSource('cap:cai-cas/1/xxix-02'), { reporter: 'cai-cas', volume: '1', page: 'xxix', seq: 2, file: 'xxix-02' });
+    // No page: the one in the file's name is the scan's, not always the official one (#377).
+    assert.deepEqual(capSource('cap:a2d/31/0647-01'), { reporter: 'a2d', volume: '31', file: '0647-01' });
+    assert.deepEqual(capSource('cap:cai-cas/1/xxix-02'), { reporter: 'cai-cas', volume: '1', file: 'xxix-02' });
     assert.equal(capSource('cl-cluster:5123106'), null);
   });
 
   test('opens the printing a citation key names', () => {
     const p = pickPrinting(['cap:a2d/460/0722-01', 'cap:pa/500/0524-02'], 'us/pa/rpt.500-pa-524/1983-04-27~2');
-    assert.equal(p.reporter, 'pa');
-    assert.equal(p.seq, 2);
+    assert.deepEqual([p.reporter, p.file], ['pa', '0524-02']);
+  });
+
+  test('opens the printing a citation key names when the scan has it on another page', () => {
+    // Row us/ny/rpt.211-ny-284/1914-05-05 of ledger v2026.11.08: 211 N.Y. 284 is CAP's 0280-01.
+    const p = pickPrinting(['cap:ny-crim/31/0232-01', 'cap:ny/211/0280-01', 'cl-cluster:3616526'], 'us/ny/rpt.211-ny-284/1914-05-05');
+    assert.deepEqual([p.reporter, p.volume, p.file], ['ny', '211', '0280-01']);
+    // Two printings in the volume named: the one whose file has the page, when one does.
+    const two = ['cap:ny/211/0280-01', 'cap:ny/211/0284-01'];
+    assert.equal(pickPrinting(two, 'us/ny/rpt.211-ny-284/1914-05-05').file, '0284-01');
+    // Volume 21 isn't volume 211's start, nor the other way round.
+    assert.equal(pickPrinting(['cap:mass/9/0001-01', 'cap:ny/21/0284-01'], 'us/ny/rpt.211-ny-284/1914-05-05').reporter, 'mass');
   });
 
   test('prefers the court\'s own reports to a regional reporter', () => {
     const p = pickPrinting(['cap:a2d/690/1146-01', 'cap:pa/547/0402-01', 'cl-cluster:1969972'], 'us/pa/x/1997-03-18');
-    assert.deepEqual([p.reporter, p.volume, p.page], ['pa', '547', 402]);
+    assert.deepEqual([p.reporter, p.volume, p.file], ['pa', '547', '0402-01']);
     assert.equal(pickPrinting(['cap:a2d/31/0647-01'], 'us/dc/69/1943-05-11').reporter, 'a2d');
   });
 
@@ -178,7 +189,7 @@ describe('resolveKey', () => {
     const r = await resolveKey('us/pa/rpt.500-pa-524/1983-04-27~2', deps());
     assert.equal(r.found, true);
     assert.deepEqual(pickPrinting(r.decision.sources, r.current), {
-      reporter: 'pa', volume: '500', page: 524, seq: 2, file: '0524-02',
+      reporter: 'pa', volume: '500', file: '0524-02',
     });
   });
 

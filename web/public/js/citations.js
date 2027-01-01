@@ -3,13 +3,14 @@
 // callers show an error, not empty or degraded results.
 
 import { fetchCached, fetchCachedText } from './cache.js';
-import { idxEntries } from './idx.js';
+import { idxEntries, placeOfFile } from './idx.js';
 import {
   citedSlug, hasAliasVolume, hasIdx, holdsVolume, indexPath, loadManifest, volumeCandidates,
 } from './manifest.js';
 import { indexUrl } from './sources.js';
 import { pinSuffix } from './router.js';
 import { loadWasm } from './wasm.js';
+import { fileSeq, numberedCases } from './pagecases.js';
 import { citedPage, filePage, labelCases, pageSegment } from './pagekey.js';
 
 // External URL generation is now in Rust (stare::cite::external_url)
@@ -255,12 +256,6 @@ export function pageResult(entries, slug = null, volume = null, page = null) {
   };
 }
 
-// The sequence a case file ends with (`0647-02` is 2), else 1.
-function fileSeq(caseFile) {
-  const m = /-(\d+)$/.exec(String(caseFile || ''));
-  return m ? Math.max(parseInt(m[1], 10), 1) : 1;
-}
-
 // The case an alias's target names, as caseIdentity names it, or null.
 function aliasIdentity(target) {
   const file = String(target?.caseFile || '');
@@ -280,34 +275,39 @@ function aliasIdentity(target) {
  * links with, and `ref`, where its name is read from (#212): `{ source: 'cap', reporter,
  * folder, caseFile }` for a CAP case, the index entry (`cluster_id`, `hash`) for a
  * CourtListener record. The first is the case a reader opens at the page.
+ *
+ * A case of the volume's own links to the page looked up, with the number numberedCases gives
+ * it there (null for the first when that's what the page alone opens), also when the page is
+ * its official one and its file name has the scan's (#377). Another volume's case links to
+ * the page in its file name until applyPlaces has read the one it has there.
  */
 export function pageCases(slug, volume, page, entries) {
   const cited = String(volume);
   const at = `${slug}/${cited.replace(/-\d+$/, '')}/${citedPage(page)}`;
   const cases = [];
   const push = (c) => { if (c.id && !cases.some(x => x.id === c.id)) cases.push(c); };
-  const own = (seq, ref) => ({
-    id: seq > 1 ? `${at}-${seq}` : at, slug, volume: cited, page, seq: seq > 1 ? seq : null, aliasOf: null, via: null, ref,
+  const own = (n, seq, ref) => ({
+    id: n > 1 ? `${at}-${n}` : at, slug, volume: cited, page, seq, aliasOf: null, via: null, ref,
   });
-  let cap = false;
-  for (const e of entries || []) {
-    if (e.source !== 'cap') continue;
-    cap = true;
-    if (e.reporter) {
-      const target = { slug: e.reporter, folder: e.folder, caseFile: e.case_file };
-      const seq = fileSeq(e.case_file);
+  const numbered = numberedCases(entries, cited);
+  for (const [i, c] of numbered.entries()) {
+    const seq = i === 0 && c.seq === 1 ? null : c.seq;
+    const ref = { source: 'cap', reporter: c.reporter || slug, folder: c.folder, caseFile: c.file };
+    if (c.reporter) {
+      const target = { slug: c.reporter, folder: c.folder, caseFile: c.file };
+      const n = fileSeq(c.file);
       push({
-        id: aliasIdentity(target), slug: e.reporter, volume: e.folder, page: String(filePage(e.case_file)),
-        seq: seq > 1 ? seq : null, aliasOf: target, via: e.via || null,
-        ref: { source: 'cap', reporter: e.reporter, folder: e.folder, caseFile: e.case_file },
+        id: aliasIdentity(target), aliasOf: target, via: c.via, ref,
+        ...(c.own ? { slug, volume: cited, page, seq }
+          : { slug: c.reporter, volume: c.folder, page: String(filePage(c.file)), seq: n > 1 ? n : null }),
       });
     } else {
-      push(own(fileSeq(e.case_file), { source: 'cap', reporter: slug, folder: e.folder || cited, caseFile: e.case_file }));
+      push(own(fileSeq(c.file), seq, ref));
     }
   }
-  if (!cap) {
+  if (!numbered.length) {
     (entries || []).filter(e => e.source === 'cl')
-      .forEach((e, i) => push(own(i + 1, { source: 'cl', cluster_id: e.cluster_id, hash: e.hash })));
+      .forEach((e, i) => push(own(i + 1, i ? i + 1 : null, { source: 'cl', cluster_id: e.cluster_id, hash: e.hash })));
   }
   return cases;
 }
@@ -444,7 +444,7 @@ export async function checkCitation(c, check = checkAvailability, pageCheck = ch
   const found = await pageCheck(slug, c.volume, c.page);
   const alias = found && typeof found === 'object' ? found : null;
   const aliasFields = {
-    via: alias?.via || null, aliasOf: alias?.target || null, seq: null, pageCases: alias?.cases || null,
+    via: alias?.via || null, aliasOf: alias?.target || null, seq: alias?.cases?.[0]?.seq || null, pageCases: alias?.cases || null,
   };
   if (held === ALIASES_ONLY) {
     if (!found) return { ...none, slug: cited ? slug : null };
@@ -510,7 +510,7 @@ export function inheritStatus(c, a) {
  */
 export async function checkCitations(
   citations, check = checkAvailability, pageCheck = checkPage, reconcile = reconcileParallels,
-  readNames = readCaseNamesLazily,
+  readNames = readCaseNamesLazily, placeOf = placeOfFile,
 ) {
   const byRaw = new Map();
   const full = (c) => {
@@ -525,7 +525,27 @@ export async function checkCitations(
     else entries.set(key, (c.antecedent ? full(c.antecedent) : Promise.resolve(null)).then(a => inheritStatus(c, a)));
   }
   const reconciled = await applyParallels(citations, await Promise.all(entries.values()), reconcile);
-  return applyNames(reconciled, readNames);
+  return applyPlaces(await applyNames(reconciled, readNames), placeOf);
+}
+
+/**
+ * The address of each citation that links to a case by its file, in the volume an alias names
+ * (pageCases), corrected to the one the case has in that volume's index (#377): the page in
+ * the file's name is the scan's, and another case can be officially at it. `placeOf(slug,
+ * folder, caseFile)` gives `{ page, seq, first }` or null (idx.js's placeOfFile). A link whose
+ * index can't be read stays as it is, since following it needs the same file.
+ */
+export async function applyPlaces(checked, placeOf = placeOfFile) {
+  return Promise.all(checked.map(async (c) => {
+    const to = c.resolvable && c.aliasOf;
+    if (!to || c.slug !== to.slug || String(c.volume) !== String(to.folder)) return c;
+    const place = await Promise.resolve(placeOf(to.slug, to.folder, to.caseFile)).catch((e) => {
+      if (e?.name === 'AbortError') throw e;
+      console.info(`Couldn't read the page of ${to.slug}/${to.folder}/${to.caseFile}:`, e);
+      return null;
+    });
+    return place ? { ...c, page: String(place.page), seq: place.first && place.seq === 1 ? null : place.seq } : c;
+  }));
 }
 
 // casenames.js's readCaseNames, loaded when a page several cases share is cited.
@@ -807,11 +827,11 @@ export async function applyParallels(detected, checked, reconcile = reconcilePar
 }
 
 /**
- * The hash suffix for a case after the first at its page (#204): `-02` for `seq` 2,
- * as the reader's links name it; '' for the first, which the page alone opens.
+ * The hash suffix for a case by its number at its page (#204): `-02` for `seq` 2, as the
+ * reader's links name it; '' for none, the case the page alone opens.
  */
 export function seqSuffix(seq) {
-  return seq > 1 ? `-${String(seq).padStart(2, '0')}` : '';
+  return seq > 0 ? `-${String(seq).padStart(2, '0')}` : '';
 }
 
 /**
@@ -865,7 +885,7 @@ export function conflictNote(c) {
  */
 export async function processCitations(
   caseData, check = checkAvailability, detect = detectCitations, pageCheck = checkPage,
-  reconcile = reconcileParallels, readNames = readCaseNamesLazily, { signal = null } = {},
+  reconcile = reconcileParallels, readNames = readCaseNamesLazily, { signal = null, placeOf = placeOfFile } = {},
 ) {
   // Each step checks the signal before it starts and once it's done.
   const step = (fn) => async (...args) => {
@@ -875,7 +895,7 @@ export async function processCitations(
     return out;
   };
   if (signal) {
-    [check, detect, pageCheck, reconcile, readNames] = [check, detect, pageCheck, reconcile, readNames].map(step);
+    [check, detect, pageCheck, reconcile, readNames, placeOf] = [check, detect, pageCheck, reconcile, readNames, placeOf].map(step);
   }
   const allCites = [];
   const byOpinion = [];
@@ -886,7 +906,7 @@ export async function processCitations(
     byOpinion.push(detected);
   }
 
-  const unique = await checkCitations(allCites, check, pageCheck, reconcile, readNames);
+  const unique = await checkCitations(allCites, check, pageCheck, reconcile, readNames, placeOf);
   signal?.throwIfAborted();
   // Grouping numbers each citation's place in the text, which the occurrences carry.
   const groups = groupCitations(allCites, unique);
@@ -1080,7 +1100,9 @@ function citationElementHtml(raw, inner, info, pin) {
     const partnerAttr = info.partner ? ` data-partner="${escapeHtml(info.partner)}"` : '';
     const byNameAttr = info.byName ? ` data-by-name="${escapeHtml(String(info.byName.among))}"` : '';
     const review = info.conflicts?.length ? ' cite-review' : '';
-    return `<a class="cite-link${review}" href="#${slug}/${volume}/${segment}${seqSuffix(info.seq)}${at}" data-slug="${slug}" data-volume="${volume}" data-page="${page}"${pinAttr}${viaAttr}${partnerAttr}${byNameAttr} title="${escapeHtml(title)}">${inner}</a>`;
+    // From the root: on a permanent address's page (`/k/<key>/`), a bare `#...` opened in a
+    // new tab is that address with a place in it, and opens the page's own case.
+    return `<a class="cite-link${review}" href="/#${slug}/${volume}/${segment}${seqSuffix(info.seq)}${at}" data-slug="${slug}" data-volume="${volume}" data-page="${page}"${pinAttr}${viaAttr}${partnerAttr}${byNameAttr} title="${escapeHtml(title)}">${inner}</a>`;
   }
   if (isStatute(info)) {
     return `<span class="cite-statute" title="${titled(STATUTE_NOTE)}">${inner}</span>`;
@@ -1637,9 +1659,9 @@ export function setupCiteHovers(container, previewFn) {
     // Shown on hover and on keyboard focus alike (#270), and linked to the link by
     // aria-describedby while it's up.
     const show = async () => {
-      const hash = el.getAttribute('href');
-      if (!hash || !hash.startsWith('#') || tooltipEl) return;
-      const parts = hash.slice(1).split('/');
+      const href = el.getAttribute('href');
+      if (!href || !href.startsWith('/#') || tooltipEl) return;
+      const parts = href.slice(2).split('/');
       if (parts.length !== 3) return;
       const [slug, volume, pageStr] = parts;
 
@@ -1691,7 +1713,7 @@ export function setupCiteHovers(container, previewFn) {
       e.preventDefault();
       const href = el.getAttribute('href');
       if (href) {
-        window.open(window.location.pathname + href, '_blank');
+        window.open(href, '_blank');
       }
     });
   });
