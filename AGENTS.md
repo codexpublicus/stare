@@ -149,7 +149,17 @@ with several cases (`numberedCases`) a case has the number its file name ends wi
 earlier case there has it, and then the lowest one free: `0048-02`, `0050-01` and `0051-01` are
 all officially 3 N.J.L. 456, as `456-02`, `456-01` and `456-03`; the page alone opens the first
 line's. Checked on build v2026.11.05.3: each of its 6,920,598 CAP cases has an address of its
-own that opens it.
+own that opens it. A label that starts with a digit (`380z`, in 22 Mass.) can't be in an
+address; a case officially there is addressed by its scan's page. The two readers share
+`crates/stare/tests/fixtures/case-addresses.json`; add a line there when either changes.
+
+A split volume's later index part can fail. `resolveFile` and `placeOfFile` then use the parts
+that came (`readVolume`'s `lost` has the error), and a case none of them lists is a server that
+can't be reached, never "not listed".
+
+The reader keeps a permanent address (`/k/`, `/c/`, `/d/`) in the bar, and a bare `#...` link
+there is that address with a place in it. Write a link to a case from the root
+(`/#us/138/529-01`), here and in a self-hosted copy, which is always a site's root.
 
 A labelled page (#154) is a page in every reader: `cai-cas 1 xxix`, `cal-app-4th 15 Supp. 1`
 and a citation citare reads with a label (`1 Cai. Cas. xxix`) resolve in the CLI and on the
