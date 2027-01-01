@@ -52,7 +52,6 @@ describe('which hosts are stare.pub', () => {
   test('stare.pub, its subdomains and the Workers previews keep the upstream hosts', () => {
     for (const h of ['stare.pub', 'STARE.PUB', 'www.stare.pub', 'idx.stare.pub', 'stare.pub.',
       'main-stare-pub.nick-441.workers.dev', '4f2a9c1e-stare-pub.nick-441.workers.dev',
-      'stare-pub.nick-441.workers.dev',
       'main-preview-stare-pub.nick-441.workers.dev', '4f2a9c1e-preview-stare-pub.nick-441.workers.dev']) {
       assert.ok(isUpstreamHost(h), h);
     }
@@ -61,7 +60,7 @@ describe('which hosts are stare.pub', () => {
   test('every other host is a candidate copy', () => {
     for (const h of ['localhost', '127.0.0.1', 'mirror.example.org', 'stare.pub.example.org',
       'notstare.pub', 'evil-stare.pub.attacker.dev', 'stare-pub.someone.workers.dev',
-      'main-stare-pub.other.workers.dev', '', null]) {
+      'main-stare-pub.other.workers.dev', 'stare-pub.nick-441.workers.dev', '', null]) {
       assert.ok(!isUpstreamHost(h), String(h));
     }
   });

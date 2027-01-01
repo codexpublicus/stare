@@ -33,7 +33,7 @@ export let PDF_URL = `${DATA_URL}/pdf`;
 
 // stare.pub and its subdomains, and the Workers previews site.yml uploads
 // (`main-preview-stare-pub.nick-441.workers.dev`, `<version>-preview-stare-pub.…`).
-const UPSTREAM_HOST = /^(?:(?:[a-z0-9-]+\.)*stare\.pub|(?:[a-z0-9-]+-)?stare-pub\.nick-441\.workers\.dev)\.?$/;
+const UPSTREAM_HOST = /^(?:(?:[a-z0-9-]+\.)*stare\.pub|[a-z0-9-]+-stare-pub\.nick-441\.workers\.dev)\.?$/;
 
 /** Whether `hostname` is stare.pub's own, where the data comes from idx. and data.stare.pub. */
 export const isUpstreamHost = (hostname) => UPSTREAM_HOST.test(String(hostname || '').toLowerCase());

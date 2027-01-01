@@ -23,6 +23,15 @@ test('the fallback is the single-page application, and nothing runs before the f
   assert.equal(config.main, './worker/index.js');
 });
 
+test("a release leaves stare.pub's domain alone and has no workers.dev address", () => {
+  // The Custom Domain is the infrastructure stack's, and the release token can't attach one.
+  assert.deepEqual(config.routes, []);
+  assert.equal(config.route, undefined);
+  // Left out, this would default to true when there are no routes.
+  assert.equal(config.workers_dev, false);
+  assert.equal(config.preview_urls, true);
+});
+
 test('no other server rule: no _redirects or _routes.json', () => {
   for (const f of ['web/public/_redirects', 'web/public/_routes.json', 'web/dist/_redirects', 'web/dist/_routes.json']) {
     assert.ok(!existsSync(new URL(f, root)), f);
