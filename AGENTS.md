@@ -1267,8 +1267,9 @@ details"), with a skip link ("Skip to the case") first, which focuses the case's
 without touching the hash. The title is an `<h1 id="reader-title" tabindex="-1">`; when a case
 is shown and the focus is on nothing or on something the case view just hid (the landing's
 box after a search, the top bar's editor), `focusCaseTitle` (main.js) moves it there, and a
-redraw of the reader keeps it; a case opened by the page's own address on load, before any key
-or pointer, leaves the focus alone. The view tabs are ARIA tabs: `role="tablist"`, `<button
+redraw of the reader keeps it, as it does a link's (#395: found again by its address and its
+place among the links to it, its preview with it unless Escape hid it); a case opened by the
+page's own address on load, before any key or pointer, leaves the focus alone. The view tabs are ARIA tabs: `role="tablist"`, `<button
 role="tab">` with `aria-selected` and `aria-controls`, `role="tabpanel"` on `#reader`,
 `#pdf-viewer` and `#page-viewer`, the selected tab alone in the tab order (`showView` keeps
 both in step), and the arrow keys, Home and End moving the focus among the tabs shown, with

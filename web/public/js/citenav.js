@@ -165,6 +165,8 @@ export function attachCiteNav({ list, text, onMove = null }) {
   on(text, 'mouseout', (ev) => hover(ev, false));
   on(text, 'focusin', (ev) => hover(ev, true));
   on(text, 'focusout', (ev) => hover(ev, false));
+  // A citation that kept the focus through a redraw (#395) had it before these listeners.
+  if (doc.activeElement) hover({ target: doc.activeElement }, true);
 
   const filter = entries.length > 1 ? buildFilter(doc, entries) : null;
   if (filter) {
