@@ -183,7 +183,7 @@ Email lil@law.harvard.edu with CC to Jack Cushman if you can find a direct addre
 2. **Public access**: You're building an open, serverless search index that links back to their data and to CourtListener, keeping attribution front and center.
 3. **Alignment**: Their stated mission is making law freely accessible. You're extending that mission to permanent, decentralized availability. Greg Leppert's IDI work with Filecoin Foundation shows they already value this approach.
 4. **Practical offer**: Ship them a hard drive, pay for transfer, accept whatever format they have. Make it as low-friction as possible for them.
-5. **Not commercial**: This is a public-good infrastructure project, not a commercial product built on their data.
+5. **Free to read**: The Gorsuch Library is non-commercial, and stare.pub's reader is free and stays free. Paid tools and data products may help fund the project.
 
 Keep it short. These are busy academics. Lead with what you're offering (preservation, free infrastructure), not what you need.
 
