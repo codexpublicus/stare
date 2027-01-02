@@ -8,6 +8,11 @@ Site releases of stare.pub. Each release is tagged `vYYYY.MM.DD.N` and deployed 
 
 - web: a header on every page, a new front page and a new About page
 
+### Fixes
+
+- web: read a split volume's index when a part starts at a label like 31200(u)
+- web: open addresses whose page label starts with a digit, like 35708(u)
+
 ## v2027.01.01.2 - 2027-01-01
 
 ### Fixes
