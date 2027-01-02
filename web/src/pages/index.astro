@@ -1,7 +1,7 @@
 ---
 import JsonLd from '../components/JsonLd.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-import { coverage, decisionsLabel, indexVersion, sources, yearSpan } from '../lib/collection.js';
+import { coverage, decisionsLabel, indexVersion, yearSpan } from '../lib/collection.js';
 import { webSite } from '../lib/jsonld.js';
 import { caseRouteScript } from '../lib/caseroute.js';
 import { DATA_URL, INDEX_URL } from '../../public/js/sources.js';
@@ -11,7 +11,16 @@ import '../styles/layout.css';
 import '../styles/reader.css';
 import '../styles/suggest.css';
 import Brand from '../components/Brand.astro';
+import OwnCopy from '../components/OwnCopy.astro';
 import SiteHead from '../components/SiteHead.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteNav from '../components/SiteNav.astro';
+import ThemeButton from '../components/ThemeButton.astro';
+import ThemeScript from '../components/ThemeScript.astro';
+
+// What a visitor gets, in one sentence. CourtListener's decisions have no scans, and some of
+// CAP's volumes have none either.
+const what = 'Resolve legal citations to full case text, with the original scanned pages for cases from the Caselaw Access Project.';
 ---
 
 <html lang="en">
@@ -22,13 +31,13 @@ import SiteHead from '../components/SiteHead.astro';
 		<title>stare.pub — U.S. Case Law Citation Resolution</title>
 		<meta name="description" content="Free, serverless U.S. case law citation resolution. Look up any case by citation, all in your browser, with no server and no account." />
 		<meta property="og:title" content="§tare.pub — Free U.S. Case Law Lookup" />
-		<meta property="og:description" content={`Resolve legal citations to full case text and original scanned pages. ${coverage}. No server, no account.`} />
+		<meta property="og:description" content={`${what} ${coverage}. No server, no account.`} />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://stare.pub" />
 		<meta property="og:image" content="https://stare.pub/og-image.png" />
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="twitter:title" content="§tare.pub — Free U.S. Case Law Lookup" />
-		<meta name="twitter:description" content={`Resolve legal citations to full case text and original scanned pages. ${decisionsLabel}. Serverless. Actually.`} />
+		<meta name="twitter:description" content={`${what} ${decisionsLabel}. Serverless. Actually.`} />
 		<JsonLd data={webSite()} />
 		<script is:inline>
 			try {
@@ -47,13 +56,13 @@ import SiteHead from '../components/SiteHead.astro';
 	<body>
 		<!-- Landing state -->
 		<div id="landing" class="landing">
-			<button type="button" class="landing-theme-toggle" id="landing-theme-btn" title="Toggle dark mode" aria-label="Toggle dark mode">&#9790;</button>
-			<!-- The landing's content is its main landmark; the theme button and the footer sit outside it. -->
+			<SiteHeader home />
+			<!-- The landing's content is its main landmark; the header and the footer sit outside it. -->
 			<main class="landing-main">
 			<div class="landing-hero">
 				<h1 class="landing-brand"><Brand variant="hero" /></h1>
 				<p class="landing-tagline">Free, open U.S. case law lookup</p>
-				<p class="landing-desc">Resolve legal citations to full case text and original scanned pages.<br>No server. No account. Just static files and your browser.</p>
+				<p class="landing-desc">{what}</p>
 			</div>
 
 			<p class="landing-input-hint">Enter a citation, or words to search for</p>
@@ -72,52 +81,29 @@ import SiteHead from '../components/SiteHead.astro';
 
 			<div class="landing-examples">
 				<span class="landing-examples-label">Try:</span>
+				<a href="#ny/248/339-01" class="landing-example">248 N.Y. 339</a>
+				<a href="#us/5/137-01" class="landing-example">5 U.S. 137</a>
 				<a href="#a2d/31/647-01" class="landing-example">31 A.2d 647</a>
-				<a href="#a2d/31/662-01" class="landing-example">31 A.2d 662</a>
-				<a href="#a2d/31/693-01" class="landing-example">31 A.2d 693</a>
 			</div>
-
-			<div class="landing-features">
-				<div class="landing-feature">
-					<div class="landing-feature-icon">&#128214;</div>
-					<div class="landing-feature-text">
-						<strong id="collection-cases" data-index-version={indexVersion}>{decisionsLabel}</strong>
-						<span>{yearSpan}, from {sources}</span>
-					</div>
-				</div>
-				<div class="landing-feature">
-					<div class="landing-feature-icon">&#128196;</div>
-					<div class="landing-feature-text">
-						<strong>Original page scans</strong>
-						<span>View the actual reporter pages alongside case text</span>
-					</div>
-				</div>
-				<div class="landing-feature">
-					<div class="landing-feature-icon">&#128274;</div>
-					<div class="landing-feature-text">
-						<strong>Serverless. Actually.</strong>
-						<span>No backend — your browser does the work</span>
-					</div>
-				</div>
-			</div>
+			<p class="landing-count"><strong id="collection-cases" data-index-version={indexVersion}>{decisionsLabel}</strong>, {yearSpan}. No account.</p>
 
 			<div class="landing-tools">
 				<a href="/check" class="landing-tool">
-					<div class="landing-tool-icon">&#128203;</div>
+					<div class="landing-tool-icon" aria-hidden="true">&#128203;</div>
 					<div class="landing-tool-text">
 						<strong>Check a brief</strong>
 						<span>Paste any legal text. We'll find every citation and tell you which ones we can resolve to the full case.</span>
 					</div>
 				</a>
 				<a href="/search/" class="landing-tool">
-					<div class="landing-tool-icon">&#128269;</div>
+					<div class="landing-tool-icon" aria-hidden="true">&#128269;</div>
 					<div class="landing-tool-text">
 						<strong>Search case law</strong>
 						<span>Find decisions by the words in their text or their names, filtered by court and year.</span>
 					</div>
 				</a>
 				<div class="landing-tool landing-tool-static">
-					<div class="landing-tool-icon">&#9000;</div>
+					<div class="landing-tool-icon" aria-hidden="true">&#9000;</div>
 					<div class="landing-tool-text">
 						<strong>CLI + AI skill</strong>
 						<span>Check citations from your terminal, or let your AI assistant verify case references while you write.</span>
@@ -126,11 +112,7 @@ import SiteHead from '../components/SiteHead.astro';
 				</div>
 			</div>
 
-			<div class="landing-links">
-				<a href="/about" class="landing-link">About this project</a>
-				<span class="landing-link-sep" aria-hidden="true">&middot;</span>
-				<a href="/self-host/" class="landing-link">Run your own copy</a>
-			</div>
+			<OwnCopy>The site is only files, and your browser does the work. So a copy runs on a Raspberry Pi or any static web server.</OwnCopy>
 			</main>
 
 			<SiteFooter variant="landing" />
@@ -149,10 +131,18 @@ import SiteHead from '../components/SiteHead.astro';
 				<span id="topbar-suggest-status" class="sr-only" aria-live="polite"></span>
 				<span id="topbar-route-status" class="sr-only" aria-live="polite"></span>
 				<span class="topbar-case" id="topbar-case"></span>
+				<nav class="site-nav topbar-nav-links" aria-label="Site"><SiteNav /></nav>
 				<button id="prev-btn" class="topbar-nav" title="Previous case" aria-label="Previous case" disabled>&#9664;</button>
 				<button id="next-btn" class="topbar-nav" title="Next case" aria-label="Next case" disabled>&#9654;</button>
-				<button id="theme-btn" class="theme-toggle" title="Toggle dark mode" aria-label="Toggle dark mode">&#9790;</button>
+				<ThemeButton />
+				<!-- The links again, where the bar has no room for the row (layout.css shows one or
+				     the other). <details>, so it opens without main.js, which closes it. -->
+				<details class="site-menu" id="site-menu">
+					<summary>Menu</summary>
+					<nav aria-label="Site"><SiteNav /></nav>
+				</details>
 			</header>
+			<ThemeScript />
 			<div class="layout">
 				<main class="main">
 					<!-- The case's title as the level-one heading of a page view, where the Reader and

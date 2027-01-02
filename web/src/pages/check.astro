@@ -5,7 +5,7 @@ import { BOOT_TIMEOUT_MS, bootGuardScript } from '../lib/bootguard.js';
 import '../styles/theme.css';
 import '../styles/layout.css';
 import '../styles/reader.css';
-import Brand from '../components/Brand.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import SiteHead from '../components/SiteHead.astro';
 ---
 
@@ -74,9 +74,9 @@ import SiteHead from '../components/SiteHead.astro';
 		</style>
 	</head>
 	<body>
-		<header class="page-topbar"><a href="/"><Brand /></a><button class="page-theme-toggle" id="page-theme-btn" title="Toggle dark mode">&#9790;</button></header>
+		<SiteHeader here="/check" />
 		<div class="check-container">
-			<main>
+			<main id="main" tabindex="-1">
 			<div class="check-header">
 				<h1>Check Citations</h1>
 				<p>Paste a legal brief or any text containing case citations. We'll identify each citation and check whether we can resolve it to the full case text. When a citation gives the same decision in two reporters and we hold only one, the other opens the case we hold, marked as inferred from the citing text; if the two open different cases, both are flagged for review. A case from a volume we don't hold links to CourtListener and Google Scholar, where it may be, and a statute or regulation links to its text where it's published.</p>
@@ -203,19 +203,6 @@ Example: The court in D'Elia & Marks Co. v. Lyon, 31 A.2d 647 (D.C. Mun. Ct. App
 			preloadWasm();
 			// The boot guard in <head> stops waiting (#265).
 			globalThis.stareBoot?.ready();
-		</script>
-		<script is:inline>
-			(function() {
-				var btn = document.getElementById('page-theme-btn');
-				if (!btn) return;
-				try { if (localStorage.getItem('stare-theme') === 'dark' || (!localStorage.getItem('stare-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) btn.textContent = '\u2600'; } catch(e) {}
-				btn.addEventListener('click', function(e) {
-					e.preventDefault();
-					var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-					if (isDark) { document.documentElement.removeAttribute('data-theme'); btn.textContent = '\u263E'; try { localStorage.setItem('stare-theme', 'light'); } catch(e) {} }
-					else { document.documentElement.setAttribute('data-theme', 'dark'); btn.textContent = '\u2600'; try { localStorage.setItem('stare-theme', 'dark'); } catch(e) {} }
-				});
-			})();
 		</script>
 	</body>
 </html>

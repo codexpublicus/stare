@@ -48,11 +48,11 @@ const landingForm = document.getElementById('landing-form');
 const landingInput = document.getElementById('landing-input');
 const landingBtn = document.getElementById('landing-btn');
 const landingStatus = document.getElementById('landing-status');
+const topbar = document.getElementById('topbar');
 const topbarCite = document.getElementById('topbar-cite');
 const topbarCase = document.getElementById('topbar-case');
 // The level-one heading of a page view, where the Reader's title is hidden (axe: page-has-heading-one).
 const viewTitle = document.getElementById('view-title');
-const themeBtn = document.getElementById('theme-btn');
 const prevBtn = document.getElementById('prev-btn');
 const nextBtn = document.getElementById('next-btn');
 const statusBar = document.getElementById('status-bar');
@@ -77,7 +77,7 @@ const caseSheet = attachSheet({
   sizeBtn: document.getElementById('sheet-size'),
   closeBtn: document.getElementById('sheet-close'),
   scrim: document.getElementById('sheet-scrim'),
-  inert: [document.getElementById('topbar'), document.querySelector('#resolved .main'), document.getElementById('skip-link')],
+  inert: [topbar, document.querySelector('#resolved .main'), document.getElementById('skip-link')],
 });
 // Each box's one button says where Enter takes its text, a citation or words (D163,
 // boxroute.js); its label follows the text as it's typed.
@@ -1087,6 +1087,7 @@ const topbarBox = lazySearchBox(topbarCiteInput, topbarSuggest, document.getElem
 });
 
 function startEditing() {
+  topbar.classList.add('editing');
   topbarCite.classList.add('hidden');
   topbarCiteInput.classList.remove('hidden');
   topbarGo.classList.remove('hidden');
@@ -1103,6 +1104,7 @@ function startEditing() {
 
 function stopEditing() {
   topbarBox.close();
+  topbar.classList.remove('editing');
   topbarCiteInput.classList.add('hidden');
   topbarGo.classList.add('hidden');
   topbarCite.classList.remove('hidden');
@@ -1136,7 +1138,7 @@ async function submitTopbar() {
 
 // On the top bar rather than the input: the typeahead attaches to the input when it loads,
 // after this, and it must see Enter and Escape first while its list is open.
-document.getElementById('topbar').addEventListener('keydown', (e) => {
+topbar.addEventListener('keydown', (e) => {
   if (e.target !== topbarCiteInput) return;
   if (e.key === 'Enter') {
     e.preventDefault();
@@ -1160,35 +1162,20 @@ topbarCiteInput.addEventListener('blur', (e) => {
   if (!editSubmitting && e.relatedTarget !== topbarGo) stopEditing();
 });
 
-// Dark mode toggle — shared across landing + resolved topbar
-const landingThemeBtn = document.getElementById('landing-theme-btn');
-const allThemeBtns = [themeBtn, landingThemeBtn].filter(Boolean);
-
-function toggleTheme() {
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  if (isDark) {
-    document.documentElement.removeAttribute('data-theme');
-    allThemeBtns.forEach(b => b.textContent = '\u263E');
-    try { localStorage.setItem('stare-theme', 'light'); } catch(e) {}
-  } else {
-    document.documentElement.setAttribute('data-theme', 'dark');
-    allThemeBtns.forEach(b => b.textContent = '\u2600');
-    try { localStorage.setItem('stare-theme', 'dark'); } catch(e) {}
-  }
-}
-
-allThemeBtns.forEach(b => b.addEventListener('click', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  toggleTheme();
-}));
-
-try {
-  if (localStorage.getItem('stare-theme') === 'dark' ||
-      (!localStorage.getItem('stare-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-    allThemeBtns.forEach(b => b.textContent = '\u2600');
-  }
-} catch(e) {}
+// The site's links as a menu, where the top bar has no room for them (layout.css). <details>
+// opens and closes it; Escape, a click elsewhere and the focus leaving close it too.
+const siteMenu = document.getElementById('site-menu');
+siteMenu.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !siteMenu.open) return;
+  siteMenu.open = false;
+  siteMenu.querySelector('summary').focus();
+});
+siteMenu.addEventListener('focusout', (e) => {
+  if (e.relatedTarget && !siteMenu.contains(e.relatedTarget)) siteMenu.open = false;
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!siteMenu.contains(e.target)) siteMenu.open = false;
+});
 
 // Tab switching: the Reader (the case's text), the Archival PDF (our PDF of the volume,
 // pdfviewer.js) and the Raw Scans (CAP's page images from the volume's tar,

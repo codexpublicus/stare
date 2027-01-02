@@ -20,6 +20,7 @@ import {
   yearSpan,
 } from '../src/lib/collection.js';
 import { CAP_RELEASE, collectionFromIndex, readCollection } from '../src/lib/collection-read.js';
+import { withReadmeFigures } from '../src/lib/readme-figures.js';
 import { ogSvg, withLlmsSummary } from '../scripts/collection.mjs';
 import { pngTextChunks } from '../scripts/png-text.mjs';
 
@@ -181,6 +182,15 @@ describe('no figure outside the data file', () => {
     const llms = readFileSync(join(WEB, 'public', 'llms.txt'), 'utf8');
     assert.equal(withLlmsSummary(llms, llmsSummary), llms);
     assert.ok(llms.includes(llmsSummary));
+  });
+
+  test('the README\'s figures are the ones the data file gives, and none is typed elsewhere in it (#378)', () => {
+    const readme = readFileSync(join(WEB, '..', 'README.md'), 'utf8');
+    assert.equal(withReadmeFigures(readme, collection), readme, 're-run npm --prefix web run collection');
+    const rest = readme.replace(/<!-- figures:(\w+) -->[\s\S]*?<!-- \/figures:\1 -->/g, '');
+    assert.deepEqual(rest.match(FIGURE) ?? [], []);
+    for (const n of [collection.cap.cases, collection.courtlistener.records]) assert.ok(!rest.includes(formatCount(n)), formatCount(n));
+    assert.throws(() => withReadmeFigures('no markers', collection), /figures:cap/);
   });
 
   test('every page in a build gives the same figure as the data file', { skip: !existsSync(join(WEB, 'dist')) && 'no web/dist; run the site build first' }, () => {

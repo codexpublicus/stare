@@ -4,7 +4,7 @@ import { BOOT_TIMEOUT_MS, bootGuardScript } from '../lib/bootguard.js';
 import '../styles/theme.css';
 import '../styles/layout.css';
 import '../styles/search.css';
-import Brand from '../components/Brand.astro';
+import SiteHeader from '../components/SiteHeader.astro';
 import SiteHead from '../components/SiteHead.astro';
 
 // A search tree to read instead of the live index's (`http://127.0.0.1:8765/v/<version>/search`),
@@ -36,8 +36,8 @@ const tree = import.meta.env.PUBLIC_SEARCH_TREE || '';
 		<script is:inline set:html={bootGuardScript({ targets: ['search-status'], what: 'Search', errorClass: 'search-error', timeout: BOOT_TIMEOUT_MS })}></script>
 	</head>
 	<body data-search-tree={tree}>
-		<header class="page-topbar"><a href="/"><Brand /></a><button class="page-theme-toggle" id="page-theme-btn" title="Toggle dark mode">&#9790;</button></header>
-		<main class="search-page">
+		<SiteHeader here="/search/" />
+		<main class="search-page" id="main" tabindex="-1">
 			<h1>Search case law</h1>
 			<form id="search-form" class="search-form" role="search" action="/search/" method="get">
 				<label for="search-q" class="search-label">Words in the decision or its name, or a citation</label>
@@ -94,18 +94,5 @@ const tree = import.meta.env.PUBLIC_SEARCH_TREE || '';
 		</main>
 		<SiteFooter />
 		<script is:inline type="module" src="/js/searchpage.js"></script>
-		<script is:inline>
-			(function() {
-				var btn = document.getElementById('page-theme-btn');
-				if (!btn) return;
-				try { if (localStorage.getItem('stare-theme') === 'dark' || (!localStorage.getItem('stare-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) btn.textContent = '☀'; } catch(e) {}
-				btn.addEventListener('click', function(e) {
-					e.preventDefault();
-					var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-					if (isDark) { document.documentElement.removeAttribute('data-theme'); btn.textContent = '☾'; try { localStorage.setItem('stare-theme', 'light'); } catch(e) {} }
-					else { document.documentElement.setAttribute('data-theme', 'dark'); btn.textContent = '☀'; try { localStorage.setItem('stare-theme', 'dark'); } catch(e) {} }
-				});
-			})();
-		</script>
 	</body>
 </html>

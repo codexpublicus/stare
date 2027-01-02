@@ -1,0 +1,17 @@
+---
+// Shows and runs the theme buttons before it (ThemeButton.astro). Inline and right after the
+// header, so the buttons are there at the first paint. The same bytes on every page: one
+// hash if the site ever sends a Content-Security-Policy.
+---
+<script is:inline>
+	document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+		btn.hidden = false;
+		btn.addEventListener('click', function () {
+			var root = document.documentElement;
+			var dark = root.getAttribute('data-theme') !== 'dark';
+			if (dark) root.setAttribute('data-theme', 'dark');
+			else root.removeAttribute('data-theme');
+			try { localStorage.setItem('stare-theme', dark ? 'dark' : 'light'); } catch (e) {}
+		});
+	});
+</script>

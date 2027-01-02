@@ -52,3 +52,6 @@
 .data-table .num { text-align: right; white-space: nowrap; }
 .data-table .data-reporter { font-family: var(--font-mono); font-size: 0.8rem; }
 .data-table tr.data-short td { color: var(--error-text); }
+
+/* A file's path in running text breaks anywhere rather than widening a phone's page. */
+.page--data :is(p, li) code { overflow-wrap: anywhere; }

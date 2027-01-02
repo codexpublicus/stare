@@ -271,7 +271,7 @@ the `/data` JSON-LD and the README (#206), with the record count and the export 
 
 ### The collection's figures (#92, #297: `web/src/data/collection.json`, `web/scripts/collection.mjs`)
 
-Every page, social description, `llms.txt`'s summary, the `/data` JSON-LD
+Every page, the README, every social description, `llms.txt`'s summary, the `/data` JSON-LD
 (`temporalCoverage` included) and the OG image state the collection's size and range from
 `web/src/data/collection.json`, through `web/src/lib/collection.js`: "7.7 million decisions
 from 1658 to 2026, from sources including the Caselaw Access Project and CourtListener" for
@@ -290,6 +290,20 @@ has no dates; years after the CourtListener export's are left out as typos and l
 count and its 1658 to 2020 range are `CAP_RELEASE` in `web/src/lib/collection-read.js`,
 tied to the report's `build.cap_release` hash; text about CAP's finished scan uses them
 (`capCasesLabel`, `cap.first_year`, `cap.last_year`), and nothing else does.
+
+The same script reads the newest self-hosted copy's release into `web/src/data/release.json`
+(#379; `web/src/lib/release-read.js`): `data.stare.pub/releases/latest.json`, then the
+`release.json` it pins, checked against its SHA-256, for the release's name, its dates, the
+tier 1 tar's size and the tiers published. `web/src/lib/release.js` words them: the download
+size on the front page, /about and /self-host/, and "Not yet" for each larger tier until a
+release has it (the build then warns that the prose about larger copies needs rereading). It
+fails the build if either file can't be read. The larger tiers' disks are a plan, kept in
+`LARGER_TIERS` there and checked against the kit README; `web/tests/release.test.js` fails on
+a size typed in a page outside /about's technical notes. The README's current figures are
+written between its `<!-- figures:... -->` markers (`web/src/lib/readme-figures.js`, #378).
+CI's build rewrites only its own checkout, so the README and the snapshot move in git when
+someone runs the script and commits. Counts in this file are dated measurements; the current
+ones are in `collection.json`.
 
 The copies in git are a snapshot the JS tests run on without the network; `npm --prefix web
 run collection` brings it up to date, and `build-site` warns when the live index has moved
@@ -1109,7 +1123,7 @@ commit SHA; the SHA is only in a `data-commit` attribute. The values come from `
 points the footer's `--cp-*` tokens at stare.pub's own.
 
 `CHANGELOG.md` is rendered at build time three ways: every release on `/updates` (each with
-an anchor named for its tag), the latest three on /about's "What's new", and the Atom feed
+an anchor named for its tag), the latest tag on /about (its `#whats-new`), and the Atom feed
 `/updates.xml` (`web/src/lib/feed.js`). The codexpublicus/stare source isn't published, so
 the site links to no GitHub page: the cliff.toml template emits no commit, PR or release
 links, and `web/src/lib/changelog.js` strips any link from a CHANGELOG line.
@@ -1178,6 +1192,35 @@ in `theme.css` list them after each web font. `SiteHead.astro` preloads Source S
 regular core file on every page, and the case route's loading line is set in it, so the
 preload is used at the first paint there too (an unused preload is a console warning, which
 fails the smoke suite).
+
+### The header, the front page and /about (#379)
+
+Every page has one header (`web/src/components/SiteHeader.astro`): the mark, the links Check,
+Search, Run a copy and About (`SiteNav.astro`, `aria-current` on the page's own), and the
+theme button, after a skip link to the page's `<main id="main" tabindex="-1">`. The front
+page's has no mark, since its hero is one, and its skip link goes to the search box. A case's
+top bar (`index.astro`) has the same links in a row from 1001 px; narrower, a "Menu"
+`<details>` (`#site-menu`) has them, which main.js also closes on Escape, a click elsewhere or
+the focus leaving, and which is hidden on a phone while the citation editor is open. The bar
+stays 40 px (the sheet's height counts on it), so a citation too long for a phone's bar is cut
+short with an ellipsis.
+
+`ThemeButton.astro` is one button for every header. Its glyph is CSS, from `data-theme`.
+`ThemeScript.astro`, inline right after the header and the same bytes on every page, shows it
+and runs it; until then, and without scripts, it is invisible but keeps its room. Nothing in
+the header needs a module, so main.js's graph didn't grow.
+
+The front page is the search box, three Try links, one line with the decisions and years, the
+three tool cards, and the "Run your own copy" panel (`OwnCopy.astro`, also on /about). /about
+opens by following one citation, Palsgraf, from the box to its permanent address; its pictures
+(`web/src/assets/about/`) are lazy, one per theme, and only the one shown is fetched. Its
+technical notes are in a `<details>`. `#whats-new`, the one anchor the page had before, is on
+the latest release's line: keep it, and keep the section ids there now.
+
+Say exactly what has scans: page scans and archival PDFs exist for Caselaw Access Project
+cases (all but the 658 volumes in `scans.js`), and CourtListener's decisions are text only.
+`web/e2e/header.spec.js` covers the header on each page and width, without scripts and by
+keyboard, the menu, the panel, the anchor and the layout shift.
 
 ### Keyboard and screen readers (#270)
 
@@ -1283,7 +1326,8 @@ head script's preconnects to stare.pub's hosts are left out on a copy (`addLinks
 site may not ship anything under `/mirror/`, and the release keys are at
 `/.well-known/stare-release-key.pub` and `stare-recovery-key.pub`
 (`web/tests/mirror.test.js`). `/self-host/` (`web/src/pages/self-host.astro`) is the short
-version for people, linked from /about, the landing, `llms.txt` and the README; it quotes the
+version for people, linked from every page's header, the front page's and /about's panels,
+`llms.txt` and the README; it leads with the download's size and the commands, and quotes the
 release key, which `web/tests/selfhost.test.js` checks against the published key and the kit
 README.
 

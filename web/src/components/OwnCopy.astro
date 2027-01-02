@@ -1,0 +1,30 @@
+---
+// The "Run your own copy" panel (#379), on the front page and /about: the download's size,
+// what it has, and what it doesn't have yet. The size and the tiers published come from the
+// newest release (src/lib/release.js).
+import { LARGER_TIERS, copySize, release } from '../lib/release.js';
+
+interface Props {
+	/** The heading's level: 2 on the front page, 3 under /about's own heading. */
+	level?: 2 | 3;
+}
+
+const { level = 2 } = Astro.props;
+const Heading = `h${level}`;
+---
+<section class="own-panel" aria-labelledby="own-copy">
+	<div class="own-top">
+		<div class="own-text">
+			<Heading id="own-copy">Run your own copy</Heading>
+			<p><slot /></p>
+		</div>
+		<span class="own-size" data-release={release.release}>{copySize}</span>
+		<a href="/self-host/" class="own-btn">Get the file</a>
+	</div>
+	<ul class="own-steps">
+		<li class="now"><b>In the file now</b><span>The site, citation lookup, the brief checker</span></li>
+		{LARGER_TIERS.map((t) => (
+			<li class:list={[{ now: t.published }]}><b>{t.published ? 'Also published' : 'Not yet'}: {t.name}</b><span>{t.what}, {t.disk}</span></li>
+		))}
+	</ul>
+</section>
