@@ -63,8 +63,8 @@ describe('what the pages say', () => {
   });
 
   test('no page or component types a download or collection size', () => {
-    // The one typed size left is /about's 84 MB and 200 MB, measured files in its
-    // technical notes, inside <details>.
+    // The typed sizes left are the measured files in /about's technical notes, inside
+    // <details>.
     for (const dir of ['src/pages', 'src/components']) {
       for (const name of readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((n) => n.endsWith('.astro'))) {
         const text = read(`${dir}/${name}`).replace(/<details[\s\S]*?<\/details>/g, '').replace(/^\s*(?:\/\/|<!--).*$/gm, '');

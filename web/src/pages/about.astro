@@ -91,12 +91,13 @@ const what = 'stare.pub resolves U.S. case citations to full text, with the orig
 				<summary>What your browser downloads, and how the scans work</summary>
 				<p>When you look up a citation, your browser:</p>
 				<ul>
-					<li>fetches the volume's citation index, a gzipped text file usually under 2 KB, which says which case starts on which page;</li>
-					<li>fetches the volume's case data, a zip of typically 1.5 MB, from the Codex Publicus copy at data.stare.pub, or for a case from CourtListener, that one case's record, a single gzipped JSON file;</li>
-					<li>unpacks and renders the case itself, using a WebAssembly build of the same Rust code the <code>stare</code> command line tool runs;</li>
-					<li>caches both files, so later lookups in that volume don't download them again.</li>
+					<li>fetches the volume's citation index, a gzipped text file of typically 2 KB, which says which case starts on which page and where its text is in the volume's zip file;</li>
+					<li>fetches only that case's part of the zip, typically about 4 KB, from the Codex Publicus copy at data.stare.pub, then its page numbers and footnotes, typically about 70 KB more. For a case from CourtListener, it fetches that one case's record, a single gzipped JSON file;</li>
+					<li>reads the case with a WebAssembly build of the same Rust code the <code>stare</code> command line tool runs, and lays it out as a page;</li>
+					<li>keeps what it fetched, so opening the case again doesn't download it again, and another case in the volume needs only its own part.</li>
 				</ul>
-				<p>A case has three views. Reader is its text. Archival PDF shows the case's pages from our archival PDF of the volume: the bitonal scans, with the OCR as a text layer you can select and copy. The PDFs are linearized, so the viewer reads the file's header and cross-reference table and then only the pages you look at, a few hundred KB of a file that runs to 84 MB for the largest volume. Raw Scans shows CAP's original color scans. Each page is a color JPEG of about 180 KB inside the volume's tar archive, which typically runs around 200 MB; the viewer reads the archive's table of contents and fetches only the bytes of the page you're looking at.</p>
+				<p>It fetches the volume's whole zip, typically 1.5 MB, when you open Archival PDF or Raw Scans, or when it can't read the case's part on its own.</p>
+				<p>A case has three views. Reader is its text. Archival PDF shows the case's pages from our archival PDF of the volume: the bitonal scans, with the OCR as a text layer you can select and copy. The PDFs are linearized, so the viewer reads the file's header and cross-reference table and then only the page you look at and the one after it, a few hundred KB of a file that runs to 170 MB for the largest volume. Raw Scans shows CAP's original color scans. Each page is a color JPEG of about 180 KB inside the volume's tar archive, which typically runs around 200 MB; the viewer reads the archive's table of contents and fetches only the bytes of the page you're looking at.</p>
 				<p>A case from CourtListener has one view, Reader: its record is text, with no scans and no PDF.</p>
 			</details>
 
