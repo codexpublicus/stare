@@ -139,6 +139,73 @@ test('a citation\'s preview shows on keyboard focus, described by it, and Escape
   await expect(link).not.toHaveAttribute('aria-describedby', /./);
 });
 
+// The reader is drawn again when the case's page markers arrive after its citations (#395).
+// Holding the zip's later requests, which read the markers, sets when that happens.
+async function openBeforePageMarkers(page) {
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  let asked = 0;
+  await page.route('https://data.stare.pub/cap/a2d/142.zip', async (route) => {
+    asked += 1;
+    if (asked > 1) await held;
+    await route.continue();
+  });
+  await page.goto('/#a2d/142/151-01');
+  await expect(page.locator('#reader a.cite-link').first()).toBeVisible();
+  await expect(page.locator('#reader .page-marker')).toHaveCount(0);
+  return async () => {
+    release();
+    await expect(page.locator('#reader .page-marker').first()).toBeAttached();
+  };
+}
+
+// The second of the links to one page, so a match on the address alone would take the first.
+async function focusRepeatedLink(page) {
+  const href = await page.locator('#reader a.cite-link').evaluateAll((links) => {
+    const hrefs = links.map((a) => a.getAttribute('href'));
+    return hrefs.find((h, i) => hrefs.indexOf(h) !== i) ?? null;
+  });
+  expect(href, 'an address linked twice').not.toBeNull();
+  const link = page.locator(`#reader a.cite-link[href="${href}"]`).nth(1);
+  // Pressed first, so the focus counts as the keyboard's (:focus-visible).
+  await page.keyboard.press('Shift');
+  await link.focus();
+  await expect(link).toBeFocused();
+  return link;
+}
+
+test('a citation link keeps the focus, its preview and its highlight when the text is drawn again', async ({ page }) => {
+  const redraw = await openBeforePageMarkers(page);
+  const link = await focusRepeatedLink(page);
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  const entry = page.locator('.cited-entry-hover');
+  await expect(entry).toHaveCount(1);
+
+  await redraw();
+  await expect(link).toBeFocused();
+  await expect(tip).toHaveCount(1);
+  await expect(link).toHaveAttribute('aria-describedby', await tip.getAttribute('id'));
+  await expect(entry).toHaveCount(1);
+  // Escape still hides the preview.
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+  await expect(link).toBeFocused();
+});
+
+test('a preview Escape hid stays hidden when the text is drawn again', async ({ page }) => {
+  const redraw = await openBeforePageMarkers(page);
+  const link = await focusRepeatedLink(page);
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
+
+  await redraw();
+  await expect(link).toBeFocused();
+  await expect(tip).toHaveCount(0);
+});
+
 test.describe('at phone width', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 

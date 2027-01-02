@@ -45,12 +45,32 @@ export function renderReader(el, caseData, citations, pages = null, footnotes = 
     html += `${authorLine}<div class="reader-text">${paragraphs}</div>`;
   });
 
-  // Drawn again (citations found, page markers in), the title keeps the focus it had.
-  const titleFocused = typeof document !== 'undefined' && document.activeElement?.id === 'reader-title'
-    && el.contains(document.activeElement);
+  // Drawn again (citations found, page markers in), the title or link with the focus keeps it.
+  const refocus = focusKeeper(el);
   el.innerHTML = html;
   insertPageMarkers(el, pages);
-  if (titleFocused) el.querySelector('#reader-title')?.focus({ preventScroll: true });
+  refocus();
+}
+
+// Call before `el` is drawn again: returns a function that puts the focus back on the title
+// or the link that had it. A link is found again by its address and its place among the links
+// to that address (#395), since attachCiteNav numbers the citations only after the redraw.
+function focusKeeper(el) {
+  const had = typeof document !== 'undefined' ? document.activeElement : null;
+  if (!had || !el.contains(had)) return () => {};
+  if (had.id === 'reader-title') return () => el.querySelector('#reader-title')?.focus({ preventScroll: true });
+  const href = had.getAttribute('href');
+  if (href === null) return () => {};
+  const same = () => [...el.querySelectorAll('a[href]')].filter(a => a.getAttribute('href') === href);
+  const nth = same().indexOf(had);
+  const { previewHidden } = had.dataset;
+  return () => {
+    const link = same()[nth];
+    if (!link) return;
+    // A preview Escape hid stays hidden (setupCiteHovers).
+    if (previewHidden !== undefined) link.dataset.previewHidden = previewHidden;
+    link.focus({ preventScroll: true });
+  };
 }
 
 /**

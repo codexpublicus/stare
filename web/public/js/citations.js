@@ -1650,8 +1650,13 @@ export async function fetchCasePreview(slug, volume, page, previewFn) {
 /**
  * Set up hover tooltips and click-to-open on citation links.
  * Resolvable citations open in a new tab. Hover shows preview tooltip.
+ * Called again after a redraw, it shows the preview of a link that kept the focus (#395),
+ * unless Escape hid it, and takes down those of links that are gone.
  */
 export function setupCiteHovers(container, previewFn) {
+  document.querySelectorAll('.cite-tooltip').forEach(tip => {
+    if (!document.querySelector(`[aria-describedby="${tip.id}"]`)) tip.remove();
+  });
   container.querySelectorAll('a.cite-link:not(.cite-external)').forEach(el => {
     let tooltipEl = null;
     let savedTitle = null;
@@ -1700,13 +1705,18 @@ export function setupCiteHovers(container, previewFn) {
     el.addEventListener('mouseenter', show);
     el.addEventListener('mouseleave', () => { if (document.activeElement !== el) hide(); });
     el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(); });
-    el.addEventListener('blur', hide);
+    el.addEventListener('blur', () => {
+      hide();
+      delete el.dataset.previewHidden;
+    });
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && tooltipEl) {
         e.stopPropagation();
         hide();
+        el.dataset.previewHidden = '';
       }
     });
+    if (el.matches(':focus-visible') && el.dataset.previewHidden === undefined) show();
 
     // Click opens citation in new tab
     el.addEventListener('click', (e) => {
