@@ -2131,14 +2131,17 @@ test.describe('CourtListener credited as a source (#206)', () => {
   });
 
   test('1 F.4th 1, a case only CourtListener has, opens from its live record with the source line', async ({ page }) => {
-    const record = page.waitForResponse((r) => r.url() === 'https://data.stare.pub/cl/c/4893133/62f253f296600fb7.json.gz');
+    // A new export can give the decision a new version, which names the export it came from.
+    const record = page.waitForResponse((r) => /^https:\/\/data\.stare\.pub\/cl\/c\/4893133\/[0-9a-f]{16}\.json\.gz$/.test(r.url()));
     await page.goto('/');
     await page.fill('#landing-input', '1 F.4th 1');
     await page.click('#landing-btn');
-    expect((await record).status()).toBe(200);
+    const response = await record;
+    expect(response.status()).toBe(200);
+    const { attribution } = JSON.parse(gunzipSync(await response.body()));
     await expect(page.locator('#topbar-case')).toHaveText('Alexander Khochinsky v. Republic of Poland');
     const source = page.locator('#reader .reader-source');
-    await expect(source).toContainText("From CourtListener's bulk data, export 2026-09-30");
+    await expect(source).toContainText(`From CourtListener's bulk data, export ${attribution.export}`);
     await expect(source.locator('a')).toHaveAttribute('href', 'https://www.courtlistener.com/opinion/4893133/alexander-khochinsky-v-republic-of-poland/');
   });
 });
