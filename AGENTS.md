@@ -154,8 +154,8 @@ with several cases (`numberedCases`) a case has the number its file name ends wi
 earlier case there has it, and then the lowest one free: `0048-02`, `0050-01` and `0051-01` are
 all officially 3 N.J.L. 456, as `456-02`, `456-01` and `456-03`; the page alone opens the first
 line's. Checked on build v2026.11.05.3: each of its 6,920,598 CAP cases has an address of its
-own that opens it. A label that starts with a digit (`380z`, in 22 Mass.) can't be in an
-address; a case officially there is addressed by its scan's page. The two readers share
+own that opens it. A case officially at a label that starts with a digit (`380z`, in 22 Mass.)
+is given its scan's page as its address, though `#mass/22/380z` opens it too. The two readers share
 `crates/stare/tests/fixtures/case-addresses.json`; add a line there when either changes.
 
 A split volume's later index part can fail. `resolveFile` and `placeOfFile` then use the parts
@@ -170,7 +170,13 @@ A labelled page (#154) is a page in every reader: `cai-cas 1 xxix`, `cal-app-4th
 and a citation citare reads with a label (`1 Cai. Cas. xxix`) resolve in the CLI and on the
 site, and `stare check` and the brief checker look them up. The site's hash carries the
 label URI-encoded (`#cal-app-4th/15/supp.%201-01`), and `web/public/js/pagekey.js` keys
-pages the way `idx::parse_page` and `index::page_key` do. Without `.idx.gz` a label is
+pages the way `idx::parse_page` and `index::page_key` do. An address can name a label that
+starts with a digit as well (`#ny-slip-op/2024/35708(u)`, `#il-app-1st/2024/240673-u`):
+`addressPage` reads it, in `parseHash`, a search card's route and the head script's copy. A
+trailing `-<number>` is the case's number first, so a label that ends in one (`1851-67`, in
+37 T.C.M.) is written with its case's number, `1851-67-01`; `1851-67` is page 1851. Citations
+and the boxes still refuse such labels (`pageKey`, `citedPage`), where `1023-24` is a range.
+`crates/stare/tests/fixtures/digit-labels.json` has real ones. Without `.idx.gz` a label is
 read from the folder's `.multi`.
 
 Every reporter's directory is citare's edition `slug` (citare#71, citare v0.6.0): CAP's
