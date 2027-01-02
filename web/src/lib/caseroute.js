@@ -4,7 +4,7 @@
 // with data-route="case" so the landing never shows while main.js loads and
 // resolves the case, a page view (`~v=pdf&p=3`) included. It has to run before main.js (a module, run after the page
 // is parsed) and can't import anything, so it repeats router.js's `parseHash`
-// (with manifest.js's VOLUME_KEY and pagekey.js's `pageKey`) in one function.
+// (with manifest.js's VOLUME_KEY and pagekey.js's `addressPage`) in one function.
 // web/tests/caseroute.test.js checks the two agree. main.js clears the mark
 // once it has decided, so a hash this gets wrong costs a moment of the
 // loading shell, never a blank page.
@@ -34,7 +34,8 @@ export function isCaseHash(hash) {
   const page = p[1].trim().replace(/\s+/g, ' ');
   if (!page) return false;
   if (/^\d+$/.test(page)) return Number.isSafeInteger(Number(page));
-  return !(/^\d/.test(page) || page.includes(',') || page.startsWith('#') || /\p{Cc}/u.test(page));
+  if (/^\d/.test(page) && page.includes('&')) return false;
+  return !(page.includes(',') || page.startsWith('#') || /\p{Cc}/u.test(page));
 }
 
 // Where the build puts the WASM's preload links in caseRouteScript's output: an empty

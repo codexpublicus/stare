@@ -66,7 +66,7 @@ describe('the hash route', () => {
   test('still reads numbered pages as before, and rejects what it did', () => {
     assert.deepEqual(parseHash('#a2d/31/647-02'),
       { reporter: 'a2d', volume: '31', page: 647, seq: 2, pin: null, cite: null, view: null, viewPage: null });
-    for (const bad of ['#a2d/31', '#a2d/31/647/648', '#a2d/31/647a', '#p2d/997/1021@n.4', '#a2d/x/647', '#a2d/31/%E0%A4%A']) {
+    for (const bad of ['#a2d/31', '#a2d/31/647/648', '#a2d/31/647,648', '#p2d/997/1021@n.4', '#a2d/x/647', '#a2d/31/%E0%A4%A']) {
       assert.equal(parseHash(bad), null, bad);
     }
   });

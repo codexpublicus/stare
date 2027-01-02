@@ -1,5 +1,5 @@
 import { isVolumeKey } from './manifest.js';
-import { pageKey, pageSegment } from './pagekey.js';
+import { addressPage, pageSegment } from './pagekey.js';
 
 /**
  * Parse hash params. Supports:
@@ -140,7 +140,7 @@ export function parseHash(hashWithMark) {
 
   const pageMatch = pageStr.match(/^([^@~/]+?)(?:-(\d+))?(?:@(\d+))?(?:~c=([1-9]\d*)|~v=(pdf|scans)(?:&p=([1-9]\d*))?)?$/);
   if (!pageMatch) return null;
-  const page = pageKey(pageMatch[1]);
+  const page = addressPage(pageMatch[1]);
   if (page === null) return null;
   const seq = pageMatch[2] ? parseInt(pageMatch[2], 10) : null;
   const pin = pageMatch[3] ? parseInt(pageMatch[3], 10) : null;

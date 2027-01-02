@@ -726,10 +726,11 @@ pub fn file_seq(case_file: &str) -> u32 {
     }
 }
 
-/// Whether a case's address can name `page`: any number, and a label that doesn't start
-/// with a digit. A citation or an address of `647a` or `1023-24` isn't read as a label, here
-/// or on the site (`pageKey`), so a case officially at `380z` (22 Mass.) is addressed by its
-/// scan's page.
+/// Whether a CAP case is given `page` as its address: any number, and a label that doesn't
+/// start with a digit. A citation of `647a` or `1023-24` isn't read as a label, here or on the
+/// site (`pageKey`), so a case officially at `380z` (22 Mass.) is addressed by its scan's
+/// page. The site's addresses can name such a label (`addressPage`), which is how a
+/// CourtListener record at `35708(u)` opens.
 fn is_addressable(page: &PageKey) -> bool {
     match page {
         PageKey::Number(_) => true,
@@ -1221,6 +1222,29 @@ mod tests {
     fn one_huge_page_stays_in_one_part() {
         let entries: Vec<Entry> = (0..30).map(|i| cl(Number(7), i, H1)).collect();
         assert_eq!(write_parts(entries, 4).len(), 1);
+    }
+
+    /// Labels that start with a digit are pages like any other in a lookup: the lines
+    /// web/tests/digitlabels.test.js opens through the site's addresses.
+    #[test]
+    fn labels_that_start_with_a_digit_are_looked_up() {
+        let file: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/digit-labels.json")).unwrap();
+        for v in file["volumes"].as_array().unwrap() {
+            let lines: Vec<&str> = v["lines"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|l| l.as_str().unwrap())
+                .collect();
+            let index = parse(&lines.join("\n"));
+            assert!(index.malformed.is_empty(), "{}", v["slug"]);
+            for line in &lines {
+                let (page, _) = line.split_once(',').unwrap();
+                let found = index.lookup(&parse_page(page).unwrap());
+                assert!(found.iter().any(|e| e.line() == *line), "{line}");
+            }
+        }
     }
 
     /// The vectors web/tests/pagecases.test.js reads too, so the site and the CLI give a case

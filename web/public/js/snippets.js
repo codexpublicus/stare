@@ -24,7 +24,7 @@ import { fetchCached, gunzip } from './cache.js';
 import { idxEntriesJs } from './idx.js';
 import { foldedInto, hasIdx, holdsVolume, hasAliasVolume, loadManifest } from './manifest.js';
 import { numberedCases, pickNumbered } from './pagecases.js';
-import { pageKey } from './pagekey.js';
+import { addressPage } from './pagekey.js';
 import { foldedWords, nameSegments } from './searchquery.js';
 import { clRecordPath, clRecordUrl, zipUrl } from './sources.js';
 import { parseSpan, readSpanText, spanKey } from './zipspan.js';
@@ -39,7 +39,8 @@ const TIGHT = 60;
 
 /**
  * A card's route as `{ reporter, volume, page, seq }`, or null: `a2d/142/148-02` is a2d
- * vol. 142 page 148, the second case there; `cal-app-4th/15/supp.%201` a labelled page.
+ * vol. 142 page 148, the second case there; `cal-app-4th/15/supp.%201` a labelled page,
+ * and so is `ny-slip-op/2024/35708%28u%29`.
  */
 export function parseRoute(route) {
   const m = /^([a-z0-9][a-z0-9-]*)\/(\d[0-9a-z-]*)\/(.+)$/.exec(String(route ?? ''));
@@ -51,7 +52,7 @@ export function parseRoute(route) {
     return null;
   }
   const s = /^(.+?)(?:-(\d+))?$/.exec(rest);
-  const page = pageKey(s[1]);
+  const page = addressPage(s[1]);
   if (page === null) return null;
   return { reporter: m[1], volume: m[2], page, seq: s[2] ? parseInt(s[2], 10) : null };
 }

@@ -7,7 +7,8 @@
  * A page as cited or typed: a number for digits (`647`, `0647`), else the label,
  * trimmed, lowercased, with its spaces collapsed (`Supp.  1` is `supp. 1`). Null for
  * an empty page, or one no index line could hold. A label never starts with a digit,
- * as in the CLI's `parse_labeled_input`, so `647a` or `647 648` isn't a page.
+ * as in the CLI's `parse_labeled_input`, so `647a` or `647 648` isn't a page here; an
+ * address can name one (addressPage).
  */
 export function pageKey(text) {
   if (typeof text === 'number') return Number.isSafeInteger(text) && text >= 0 ? text : null;
@@ -18,6 +19,23 @@ export function pageKey(text) {
     return Number.isSafeInteger(n) ? n : null;
   }
   if (/^\d/.test(s) || s.includes(',') || s.startsWith('#') || /\p{Cc}/u.test(s)) return null;
+  return s.toLowerCase();
+}
+
+/**
+ * The page an address names (`#ny-slip-op/2024/35708(u)`, a search card's route): pageKey's,
+ * or a label that starts with a digit (`35708(u)`, `240673-u`, `168n`), which the index has
+ * for slip opinions. pageKey refuses those because in a citation `1023-24` is a range of
+ * pages; an address has had its `-<number>` taken off first, as the case's number, so
+ * nothing pageKey reads changes meaning. A label that ends that way itself (`1851-67`, in
+ * 37 T.C.M.) needs its case's number too: `1851-67-01`, where `1851-67` is page 1851. An `&`
+ * is a broken page view (`647-01&p=2`), not a label.
+ */
+export function addressPage(text) {
+  const key = pageKey(text);
+  if (key !== null) return key;
+  const s = String(text ?? '').trim().replace(/\s+/g, ' ');
+  if (!/^\d/.test(s) || /^\d+$/.test(s) || /[,&]|\p{Cc}/u.test(s)) return null;
   return s.toLowerCase();
 }
 
