@@ -7,16 +7,18 @@ import { figures, formatCount } from './collection-figures.js';
 /** Each marked part of the README, by name. */
 export function readmeFigures(c) {
   const { cap, courtlistener: cl } = c;
+  const f = figures(c);
   return {
+    total: `**${f.decisionsLabel}** (${formatCount(c.decisions)}) from ${f.yearSpan}, in index ${c.index_version}.`,
     cap: [
-      `- **${figures(c).capCasesLabel}** (${formatCount(cap.cases)}) decided from ${cap.first_year} to ${cap.last_year}`,
+      `- **${f.capCasesLabel}** (${formatCount(cap.cases)}) decided from ${cap.first_year} to ${cap.last_year}`,
       `- **${formatCount(cap.volumes)} reporter volumes**, ${cap.indexed_volumes === cap.volumes ? 'all' : formatCount(cap.indexed_volumes)} of them in the live index, with
   scanned page images and ALTO OCR for all but ${noScansCount()} of them`,
     ].join('\n'),
     courtlistener: [
       `- **${formatCount(cl.records)} case records** for cases CAP doesn't hold, from the export of ${cl.export}, at`,
-      "  `data.stare.pub/cl/c/<cluster_id>/<hash>.json.gz` and named by the index's `cl` lines",
-      `  (index ${c.index_version}); text only`,
+      "  `data.stare.pub/cl/c/<cluster_id>/<hash>.json.gz` and named by the index's `cl`",
+      `  lines; text only`,
     ].join('\n'),
   };
 }
@@ -33,4 +35,20 @@ export function withReadmeFigures(text, c) {
     out = `${out.slice(0, from + open.length)}${body}\n${out.slice(to)}`;
   }
   return out;
+}
+
+// A count ("6.9M", "7.7 million", "863,228"), outside a dated measurement.
+const COUNT = /\b\d[\d.]*\s*(?:million|M)\b|\b\d{1,3}(?:,\d{3})+\b/;
+const DATE = /\b\d{4}-\d{2}-\d{2}\b/;
+
+/**
+ * The README's lines that give a figure outside the markers: any count of a thousand or more
+ * on a line with no date (a dated measurement is history), and the current index version or
+ * CourtListener export date, which the next index replaces.
+ */
+export function typedFigures(text, c) {
+  return text
+    .replace(/<!-- figures:(\w+) -->[\s\S]*?<!-- \/figures:\1 -->/g, '')
+    .split('\n')
+    .filter((line) => (COUNT.test(line) && !DATE.test(line)) || line.includes(c.index_version) || line.includes(c.courtlistener.export));
 }

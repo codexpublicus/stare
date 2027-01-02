@@ -1,0 +1,33 @@
+{
+  "$schema": "https://stare.pub/schemas/collection.v1.schema.json",
+  "format": 1,
+  "license": {
+    "id": "CC-BY-NC-ND-4.0",
+    "name": "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International",
+    "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "source": "https://stare.pub"
+  },
+  "index_version": "v2026.10.26.2",
+  "index_generated_at": "2026-10-26T12:54:50Z",
+  "decisions": 7820940,
+  "first_year": 1658,
+  "last_year": 2026,
+  "sources": {
+    "cap": {
+      "name": "Caselaw Access Project",
+      "url": "https://case.law/",
+      "decisions": 6920598,
+      "first_year": 1658,
+      "last_year": 2020,
+      "volumes": 40622,
+      "indexed_volumes": 40622,
+      "volumes_without_scans": 658
+    },
+    "courtlistener": {
+      "name": "CourtListener bulk data",
+      "url": "https://www.courtlistener.com/help/api/bulk-data/",
+      "decisions": 900342,
+      "export": "2026-09-30"
+    }
+  }
+}

@@ -272,7 +272,8 @@ URL); `<hash>` is the first 16 hex digits of its SHA-256. The unified index's `c
 point at them; the site and the CLI fetch the record and render it like a CAP case with a
 source line, and no page scans or PDF. `cl.rs` and `sources.js` are the only places that
 build record paths. Index v2026.10.22 is the first live build with them: 900,342 records
-from CourtListener's 2026-09-30 export (863,228 in the live v2026.11.05.3), at `data.stare.pub/cl/c/` (the exports under
+from CourtListener's 2026-09-30 export (863,228 in v2026.11.05.3; 1,322,719 from the
+2026-12-31 export in v2027.01.01.1, live since 2027-01-02), at `data.stare.pub/cl/c/` (the exports under
 `data.stare.pub/cl/exports/` are not served, 403, and nothing links them). The e2e tests that
 need a fixed case serve a hand-made record (`crates/stare/tests/fixtures/cl-record.json`)
 through routes. The site credits CourtListener on /about, /data, `llms.txt`, `openapi.json`,
@@ -284,9 +285,9 @@ the `/data` JSON-LD and the README (#206), with the record count and the export 
 
 Every page, the README, every social description, `llms.txt`'s summary, the `/data` JSON-LD
 (`temporalCoverage` included) and the OG image state the collection's size and range from
-`web/src/data/collection.json`, through `web/src/lib/collection.js`: "7.7 million decisions
+`web/src/data/collection.json`, through `web/src/lib/collection.js`: "8.2 million decisions
 from 1658 to 2026, from sources including the Caselaw Access Project and CourtListener" for
-index v2026.11.05.3. The sources are named open-ended (#300), from `collection.json`'s
+index v2027.01.01.1. The sources are named open-ended (#300), from `collection.json`'s
 `sources` list and `SOURCE_NAMES` in `web/src/lib/collection-figures.js`, so the sentence
 holds when a source is added; `stale-figures.test.js` fails on a block that gives the figure
 with a closed list.
@@ -312,9 +313,20 @@ fails the build if either file can't be read. The larger tiers' disks are a plan
 `LARGER_TIERS` there and checked against the kit README; `web/tests/release.test.js` fails on
 a size typed in a page outside /about's technical notes. The README's current figures are
 written between its `<!-- figures:... -->` markers (`web/src/lib/readme-figures.js`, #378).
-CI's build rewrites only its own checkout, so the README and the snapshot move in git when
-someone runs the script and commits. Counts in this file are dated measurements; the current
-ones are in `collection.json`.
+CI's build rewrites only its own checkout, so the README and the snapshot move in git only
+with a commit that takes what the script wrote. `typedFigures` there finds a count or the current index
+version or export date typed outside the markers, and `collection.test.js` fails on one; a
+measurement with its date on the line is history and passes. Counts in this file are dated
+measurements; the current ones are in `collection.json`.
+
+**`https://stare.pub/collection.json`** is the same figures for anyone to read (#378):
+`src/pages/collection.json.js` writes it from `src/data/collection.json` through
+`src/lib/collection-public.js`, `schemas/collection.v1.schema.json` documents it, and
+`_headers` lets any origin read it. It is a build output like the pages, so it never disagrees
+with them, and it moves when a release deploys. codexpublicus.org and others depend on it: a
+new source or field keeps `format: 1`; renaming or removing one, or changing what it counts,
+takes format 2. The self-hosted copy's figures aren't in it, since
+`data.stare.pub/releases/latest.json` already has them, live.
 
 The copies in git are a snapshot the JS tests run on without the network; `npm --prefix web
 run collection` brings it up to date, and `build-site` warns when the live index has moved

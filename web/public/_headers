@@ -21,6 +21,10 @@
 /data/citare/*.json
   Content-Type: application/json; charset=utf-8
 
+# The collection's figures (#378), for a page on any origin to read.
+/collection.json
+  Access-Control-Allow-Origin: *
+
 # The crawler files (#171, #161). llms.txt is UTF-8 Markdown with a few
 # non-ASCII characters; say so, so no client guesses Latin-1.
 /robots.txt
@@ -53,7 +57,7 @@
 # nothing else. Every other file keeps Workers' default, public, max-age=0,
 # must-revalidate: the pages, /js/*.js (plain names that import each other, so a
 # long max-age would let a browser mix two deployments' modules), the fonts, the
-# un-hashed /wasm/ files and stare_wasm_bg.json, reporters.json and the crawler
+# un-hashed /wasm/ files and stare_wasm_bg.json, reporters.json, collection.json and the crawler
 # files. Don't add a rule here for a file whose name doesn't change with it.
 #
 # Astro's build output: Vite names each file for its content hash.

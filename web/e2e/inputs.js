@@ -94,6 +94,7 @@ const CHECK = ['web/src/pages/check.astro'];
 // The site's other pages and the files agents read.
 const PAGES = [
   'web/src/pages/about.astro',
+  'web/src/pages/collection.json.js',
   'web/src/pages/data.astro',
   'web/src/pages/self-host.astro',
   'web/src/pages/updates.astro',

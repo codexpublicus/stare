@@ -421,6 +421,47 @@ fn the_citare_data_sidecar_attributes_reporters_db_courts_db_and_citare() {
     assert_eq!(sources[0]["commit"], map["sources"][0]["commit"]);
 }
 
+/// `collection.json` (#378) is written by the web build, so this checks the file the JS
+/// tests compare the build's output with (`web/tests/collectionjson.test.js`), and that the
+/// schema refuses what the build must not publish.
+#[test]
+fn the_collection_figures_match_their_schema() {
+    let schema = read_json(&repo().join("schemas/collection.v1.schema.json"));
+    let good = read_json(&repo().join("web/tests/fixtures/collection/public.json"));
+    assert_eq!(errors(&schema, &good), Vec::<String>::new());
+
+    // A source added later needs no new format.
+    let mut more = good.clone();
+    more["sources"]["another"] =
+        json!({"name": "Another", "url": "https://example.org/", "decisions": 1});
+    assert_eq!(errors(&schema, &more), Vec::<String>::new());
+
+    for (pointer, bad) in [
+        ("/format", json!(2)),
+        ("/index_version", json!("latest")),
+        ("/index_generated_at", json!("2026-10-26")),
+        ("/decisions", json!("7.8 million")),
+        ("/decisions", json!(-1)),
+        ("/last_year", json!("2026")),
+        ("/license", json!(null)),
+        ("/sources/cap", json!({})),
+        ("/sources/courtlistener/export", json!("September")),
+        ("/sources/courtlistener/decisions", json!(1.5)),
+    ] {
+        let mut doc = good.clone();
+        *doc.pointer_mut(pointer).unwrap() = bad.clone();
+        assert!(
+            !errors(&schema, &doc).is_empty(),
+            "{pointer} = {bad} passed"
+        );
+    }
+    for key in ["decisions", "license", "sources", "index_version"] {
+        let mut doc = good.clone();
+        doc.as_object_mut().unwrap().remove(key);
+        assert!(!errors(&schema, &doc).is_empty(), "passed without {key}");
+    }
+}
+
 /// Every file under `dir`, recursively. The generated reporters.json in web/public
 /// is skipped because the test exports its own, and web/public/wasm because it is
 /// wasm-pack's output, the stare code's package, which the code licence covers.

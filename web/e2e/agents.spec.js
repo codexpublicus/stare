@@ -5,7 +5,11 @@ import { readFileSync } from 'node:fs';
 
 import { expect, test } from '@playwright/test';
 
-const SCHEMAS = ['reporters.v1.schema.json', 'index-report.v1.schema.json', 'reports-index.v1.schema.json'];
+import { formatMillions } from '../src/lib/collection-figures.js';
+import { publicCollection } from '../src/lib/collection-public.js';
+import { readCollection } from '../src/lib/collection-read.js';
+
+const SCHEMAS = ['collection.v1.schema.json', 'reporters.v1.schema.json', 'index-report.v1.schema.json', 'reports-index.v1.schema.json'];
 
 test('/reporters.json maps abbreviations to slugs, with volumes and URL templates', async ({ request }) => {
   const response = await request.get('/reporters.json');
@@ -63,6 +67,21 @@ test('the citare data bundle\'s sidecar is served as JSON next to it, with its l
   expect(sidecar.sources[1].license.text).toContain('Copyright (c) 2020, Free Law Project');
 });
 
+test('/collection.json gives the figures the front page shows, to any origin', async ({ page, request }) => {
+  const response = await request.get('/collection.json', { headers: { Origin: 'https://example.org' } });
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toMatch(/^application\/json\b/);
+  expect(response.headers()['access-control-allow-origin']).toBe('*');
+  const c = await response.json();
+  expect(c.$schema).toBe('https://stare.pub/schemas/collection.v1.schema.json');
+  // The index build it names has these figures (#378).
+  expect(c).toEqual(publicCollection(await readCollection({ version: c.index_version })));
+  await page.goto('/');
+  const shown = page.locator('#collection-cases');
+  await expect(shown).toHaveText(`${formatMillions(c.decisions)} decisions`);
+  await expect(shown).toHaveAttribute('data-index-version', c.index_version);
+});
+
 test('/openapi.json is the OpenAPI document in the repo', async ({ request }) => {
   const response = await request.get('/openapi.json');
   expect(response.status()).toBe(200);
@@ -110,7 +129,7 @@ test('/ has WebSite JSON-LD and /data has Dataset JSON-LD', async ({ page }) => 
 
 test('/llms.txt links the agent files', async ({ request }) => {
   const text = await (await request.get('/llms.txt')).text();
-  for (const url of ['https://stare.pub/reporters.json', 'https://stare.pub/openapi.json']) {
+  for (const url of ['https://stare.pub/collection.json', 'https://stare.pub/reporters.json', 'https://stare.pub/openapi.json']) {
     expect(text).toContain(url);
   }
   // The CourtListener records are live (index v2026.10.22); the example record it links resolves.
