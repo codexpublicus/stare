@@ -5,8 +5,9 @@
 #
 #   scripts/cliff --unreleased --tag "$(node scripts/calver.mjs)"
 #
-# scripts/cliff adds the baseline range from scripts/release-baseline, so history
-# before the first release isn't listed; the first release gets the hand-written
+# scripts/cliff adds a "Data" line to a release whose figures come from another index build
+# than the release before (scripts/cliff.mjs, #378), and the baseline range from
+# scripts/release-baseline, so history before the first release isn't listed; the first release gets the hand-written
 # summary in the body below (the `previous.version` branch) ahead of any generated items.
 #
 # Only Features, Fixes and Performance are shown; every other type is hidden, and
