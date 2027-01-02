@@ -268,7 +268,7 @@ jobs:
           if [ "$RERUN" = true ]; then
             # The tag exists; describe exactly the range that ends at it.
             if prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$VERSION^" 2>/dev/null); then
-              git cliff "$prev..$VERSION" --strip all > "$RUNNER_TEMP/release/notes.md"
+              scripts/cliff "$prev..$VERSION" --strip all > "$RUNNER_TEMP/release/notes.md"
             else
               # The first release: no earlier tag, and the check above made sure
               # it is the newest, so the baseline range up to this tag is its range.

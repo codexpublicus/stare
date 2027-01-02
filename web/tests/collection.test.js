@@ -194,7 +194,8 @@ describe('no figure outside the data file', () => {
   });
 
   test('every page in a build gives the same figure as the data file', { skip: !existsSync(join(WEB, 'dist')) && 'no web/dist; run the site build first' }, () => {
-    const pages = walk(join(WEB, 'dist'), ['.html', '.txt']);
+    // /updates is a record of past releases, whose notes give the figures of their day (#378).
+    const pages = walk(join(WEB, 'dist'), ['.html', '.txt']).filter((f) => relative(join(WEB, 'dist'), f) !== join('updates', 'index.html'));
     assert.ok(pages.length > 0);
     const capCases = figures(collection).capCasesLabel;
     const wrong = [];

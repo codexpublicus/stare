@@ -1069,6 +1069,21 @@ dispatch or a merged release PR, and the push, tag and dispatch jobs check
   `perf` commits touching the site (`web/`, `crates/stare`, `crates/stare-wasm`, `crates/stare-site`, `wrangler.jsonc`, `worker/`,
   `site.yml`, `.github/actions/build-site/` and `.github/actions/build-web/`) after the commit in `scripts/release-baseline` are releasable; docs, chore, ci, test, build, style and refactor are
   hidden, and with nothing releasable there's no PR. The version in the PR is a preview.
+- **A new index opens the release PR too** (#378). An index goes live without a commit here, so
+  `release-prepare.yml` also runs hourly (minute 23) and compares the live manifest's version
+  with `web/src/data/collection.json` at the newest release tag (`scripts/release-due.mjs`). If
+  they differ, a job with no write permission runs `npm --prefix web run collection`, and the PR
+  takes what it wrote: the snapshot, the README's figures, `llms.txt`'s summary and the social
+  image. `scripts/cliff.mjs` adds a "Data" line to the notes of a release whose snapshot names
+  another index than the release before, so a data-only release has notes and keeps them when the
+  changelog is regenerated. A push's run brings the figures up too. The scheduled run does
+  nothing while the open PR already has the live index, for two hours after a release PR merges
+  without a tag yet, and after someone closes the PR for that index (the next push reopens it).
+  Nothing deploys until the owner merges. Until then the front page (with or without scripts),
+  `llms.txt`, the JSON-LD and the social image all give the released index's figures; only the
+  footer's index version and /data's charts, which the browser reads live, are newer.
+  `scripts/release-next` in the PR holds the commit it was made from, so the PR has a change to
+  merge even when a failed release left `CHANGELOG.md` as it would be written again.
 - **Releasing** (`release.yml`, when the bot's release PR from `release/next` merges into
   `main`): the merge only starts it, by dispatching `release.yml` on `main` with the PR's
   number, because the `production` environment refuses a run of the merged PR's own event (next
@@ -1152,7 +1167,7 @@ to check its version, and a global mise shim with no version set fails that chec
 Bump the pin with the lockfile. Locally, `mise run check`,
 `mise run build-wasm` and `mise run build-web` run the same steps, `mise run e2e [url]` runs
 the smoke suite against a deployed site (the main preview by default), and
-`scripts/cliff --unreleased --tag "$(node scripts/calver.mjs)"` previews the next release's notes (`scripts/cliff` is git-cliff with the baseline range; the first release's hand-written summary is in `cliff.toml`).
+`scripts/cliff --unreleased --tag "$(node scripts/calver.mjs)"` previews the next release's notes (`scripts/cliff` is git-cliff with the baseline range and the new index's line; the first release's hand-written summary is in `cliff.toml`).
 Nobody deploys by hand; the one exception was the first deploy that created the Worker.
 
 Before each site release, the doc review (`.claude/skills/doc-review/`, #201) checks the
