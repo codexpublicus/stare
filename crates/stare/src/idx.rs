@@ -1258,6 +1258,39 @@ mod tests {
         }
     }
 
+    /// The vectors web/tests/idxparts.test.js reads too, so the site's JS reader and this one
+    /// put a page in the same part, and refuse the same headers (stare#382).
+    #[test]
+    fn part_headers_are_the_sites() {
+        let file: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/idx-parts.json")).unwrap();
+        let key = |v: &serde_json::Value| match v.as_u64() {
+            Some(n) => Number(n as usize),
+            None => Label(v.as_str().unwrap().into()),
+        };
+        for v in file["headers"].as_array().unwrap() {
+            let index = parse(&format!(
+                "{}\n1,cap,0001-01\n",
+                v["header"].as_str().unwrap()
+            ));
+            let parts: Vec<PageKey> = v["parts"].as_array().unwrap().iter().map(key).collect();
+            assert_eq!(index.parts, parts, "{}", v["name"]);
+            assert!(index.malformed.is_empty(), "{}", v["name"]);
+            for at in v["pages"].as_array().unwrap() {
+                let part = at[1].as_u64().unwrap() as usize;
+                assert_eq!(index.part_for(&key(&at[0])), part, "{}: {at}", v["name"]);
+            }
+        }
+        for header in file["malformed"].as_array().unwrap() {
+            let index = parse(&format!("{}\n1,cap,0001-01\n", header.as_str().unwrap()));
+            assert_eq!(
+                (index.parts, index.malformed),
+                (vec![], vec![1]),
+                "{header}"
+            );
+        }
+    }
+
     #[test]
     fn gzip_is_deterministic_and_decodes() {
         let text = "1,cap,0001-01\n";
