@@ -73,3 +73,20 @@ export function labelCases(multi, label) {
   }
   return out;
 }
+
+/**
+ * A page as an index file writes it (crates/stare/src/idx.rs, `parse_page`): a number for
+ * digits, else the label lowercased, one that starts with a digit included (`35708(u)`,
+ * `168n`), which pageKey refuses because no citation is read as one. Null for text no index
+ * line could have as its page. For reading index text only; what a person cites or an
+ * address names goes through pageKey.
+ */
+export function indexPage(text) {
+  const s = String(text ?? '').trim();
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    return Number.isSafeInteger(n) ? n : null;
+  }
+  if (!s || s.includes(',') || s.startsWith('#') || /\p{Cc}/u.test(s)) return null;
+  return s.toLowerCase();
+}

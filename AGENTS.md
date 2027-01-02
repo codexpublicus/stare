@@ -126,6 +126,11 @@ One gzipped text file per volume as cited, for every source (`docs/plans/courtli
   format stays `idx: 1`.
 - A part ends at the first page boundary after 1,000 lines; part 0 then starts with
   `#parts,<first page of part 1>,...`, and readers fetch the part a page falls in.
+  A part can start at a label that begins with a digit (`31200(u)` in `ny-slip-op/2024`),
+  which `pageKey` refuses, so the JS reader keys index text with `indexPage` (pagekey.js,
+  `idx::parse_page`'s rule) and only citations and addresses with `pageKey` (#382). A header
+  it can't read is an error in JS, never a volume of one part. Both readers share
+  `crates/stare/tests/fixtures/idx-parts.json`.
 - Readers trim, skip blank and `#` lines, skip (and report) malformed lines, and skip a
   source tag they don't know. Files are gzipped with mtime 0, so an unchanged volume is
   byte-identical across builds.

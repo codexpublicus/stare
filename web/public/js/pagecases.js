@@ -84,11 +84,14 @@ export function casePlaces(entries, volume, folder, file) {
     .map((e) => e.page));
   const places = [];
   for (const page of pages) {
+    // A label that starts with a digit (`380z`, in 22 Mass.) isn't a case's address.
+    const key = pageKey(page);
+    if (key === null) continue;
     const there = atPage(entries, page);
     const cases = numberedCases(there, folder, only);
     // Not always among the page's own: another folder's case can be first there.
     const hit = cases.find((c) => isOwn(c.entry) && c.folder === String(folder) && c.file === file);
-    if (hit) places.push({ page: pageKey(page), seq: hit.seq, first: hit === cases[0], via: hit.via, entries: there });
+    if (hit) places.push({ page: key, seq: hit.seq, first: hit === cases[0], via: hit.via, entries: there });
   }
   return places.sort((a, b) => Number(isOfficialVia(b.via)) - Number(isOfficialVia(a.via)));
 }

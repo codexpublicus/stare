@@ -16,7 +16,7 @@
 import { fetchCached, gunzip } from './cache.js';
 import { foldedInto, indexPath, loadManifest } from './manifest.js';
 import { atPage, casePlaces, isOfficialVia, numberedCases, pickNumbered } from './pagecases.js';
-import { pageKey } from './pagekey.js';
+import { indexPage } from './pagekey.js';
 import { idxPath, indexUrl } from './sources.js';
 import { loadWasm } from './wasm.js';
 import { parseSpan } from './zipspan.js';
@@ -72,7 +72,7 @@ const FIELD = /^[a-z]+=\S+$/;
 
 /**
  * One line of a volume's index taken apart in JS, the way idx.rs's `parse_line` does:
- * `{ page, source, ref, fields }`, `page` the key as pagekey.js makes it and `fields`
+ * `{ page, source, ref, fields }`, `page` the key as pagekey.js's `indexPage` makes it and `fields`
  * the trailing `key=value` pieces, read from the end of the line only, so a case file
  * with a comma (`11, 12-01`) stays whole. Null for a blank, `#` or malformed line.
  */
@@ -82,7 +82,7 @@ export function parseIdxLine(raw) {
   const a = line.indexOf(',');
   const b = a < 0 ? -1 : line.indexOf(',', a + 1);
   if (b < 0) return null;
-  const page = pageKey(line.slice(0, a));
+  const page = indexPage(line.slice(0, a));
   const source = line.slice(a + 1, b).trim();
   if (page === null || !/^[a-z]+$/.test(source)) return null;
   let ref = line.slice(b + 1);
@@ -136,11 +136,24 @@ function comparePages(a, b) {
 }
 
 /**
+ * The first page of each later part, from a `#parts` header (idx.rs, `parse_parts`). A
+ * header that can't be read is an error: taken as no header, it would hide every later
+ * part's cases and say nothing (#382).
+ */
+function parseParts(line) {
+  const pages = line.startsWith('#parts,') ? line.slice(7).split(',').map(indexPage) : [null];
+  const ascending = pages.every((p, i) => p !== null && (i === 0 || comparePages(pages[i - 1], p) < 0));
+  if (!ascending) throw new Error(`Can't read a volume index's #parts header: ${line.slice(0, 200)}`);
+  return pages;
+}
+
+/**
  * One part's text read in JS: `{ parts, lines }`, `parts` part 0's `#parts` header as
- * page keys (empty when the volume isn't split) and `lines` every line that parses.
+ * page keys (empty when the volume isn't split) and `lines` every line that parses. Throws
+ * when the header can't be read.
  */
 export function parseIdxText(text) {
-  const parts = [];
+  let parts = [];
   const lines = [];
   let first = true;
   for (const raw of text.split('\n')) {
@@ -148,9 +161,8 @@ export function parseIdxText(text) {
     if (!t) continue;
     const wasFirst = first;
     first = false;
-    if (t.startsWith('#parts,') && wasFirst) {
-      const pages = t.slice(7).split(',').map(pageKey);
-      if (pages.every((p) => p !== null)) parts.push(...pages);
+    if (wasFirst && t.startsWith('#parts')) {
+      parts = parseParts(t);
       continue;
     }
     const l = parseIdxLine(t);
@@ -269,14 +281,15 @@ export async function volumeCaseFiles(reporter, volume, folder, deps = {}) {
  * says to fetch the whole zip. `folder` set (`cited`, a CAP folder folded into another
  * volume's file) takes only that folder's cases, as resolve.js does. `volume` is the
  * volume as cited, which an official page's line names. Null when the page has no CAP line
- * (a CourtListener record has no zip), and for a split volume (a `#parts` header), whose
- * page may be in another part.
+ * (a CourtListener record has no zip), and for a split volume (a `#parts` header, readable
+ * or not), whose page may be in another part.
  */
 export async function idxZipHint(bytes, page, folder = null, { volume = '', seq = null } = {}) {
   if (!bytes) return null;
-  const { parts, lines } = parseIdxText(await idxText(bytes));
-  if (parts.length) return null;
-  const want = pageKey(page);
+  const text = await idxText(bytes);
+  if (text.trimStart().startsWith('#parts')) return null;
+  const { lines } = parseIdxText(text);
+  const want = indexPage(page);
   const entries = atPage(lines.filter((l) => l.page === want).map(lineEntry).filter(Boolean), want);
   const e = pickNumbered(numberedCases(entries, folder || volume, !!folder), seq)?.entry;
   return e ? { reporter: e.reporter || null, folder: e.folder || null, caseFile: e.case_file, zip: e.zip || null } : null;
