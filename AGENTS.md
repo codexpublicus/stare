@@ -313,8 +313,8 @@ fails the build if either file can't be read. The larger tiers' disks are a plan
 `LARGER_TIERS` there and checked against the kit README; `web/tests/release.test.js` fails on
 a size typed in a page outside /about's technical notes. The README's current figures are
 written between its `<!-- figures:... -->` markers (`web/src/lib/readme-figures.js`, #378).
-CI's build rewrites only its own checkout, so the README and the snapshot move in git when
-someone runs the script and commits. `typedFigures` there finds a count or the current index
+CI's build rewrites only its own checkout, so the README and the snapshot move in git only
+with a commit that takes what the script wrote. `typedFigures` there finds a count or the current index
 version or export date typed outside the markers, and `collection.test.js` fails on one; a
 measurement with its date on the line is history and passes. Counts in this file are dated
 measurements; the current ones are in `collection.json`.
