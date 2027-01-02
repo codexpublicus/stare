@@ -2,6 +2,16 @@
 
 Site releases of stare.pub. Each release is tagged `vYYYY.MM.DD.N` and deployed to production when its release PR merges.
 
+## v2027.01.02.2 - 2027-01-02
+
+### Data
+
+- Index v2027.01.01.1: 8.2 million decisions from 1658 to 2026, with CourtListener's export of 2026-12-31
+
+### Features
+
+- web: publish the collection's figures at /collection.json
+
 ## v2027.01.02.1 - 2027-01-02
 
 ### Features
