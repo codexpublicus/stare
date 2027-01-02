@@ -937,6 +937,10 @@ wasm-opt, which made the compressed module larger. Measured 2026-10-03 (gzip -9,
 | citare v0.7.5, 2026-10-26 (on main before #249) | 1,897,733 | 685,822 | 507,246 |
 | its bundle, `citare-data-3616cc7ab739e178.bin` | 455,944 | 134,025 | 107,072 |
 | the same bundle with zopfli, as served | | 124,465 | |
+| main before citare v0.7.7, 2027-01-02 | 1,926,816 | 698,541 | 516,526 |
+| citare v0.7.7 | 2,015,595 | 728,258 | 538,224 |
+| its bundle, `citare-data-7f9457107d6b3bb5.bin` | 489,148 | 154,989 | 116,433 |
+| the same bundle with zopfli, as served | | 142,666 | |
 
 The Worker compresses on the fly, less tightly than brotli 11. Bytes on the wire, same day:
 
