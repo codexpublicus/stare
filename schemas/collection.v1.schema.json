@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://stare.pub/schemas/collection.v1.schema.json",
+  "x-license": {
+    "id": "CC-BY-NC-ND-4.0",
+    "name": "Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International",
+    "url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "source": "https://stare.pub"
+  },
+  "title": "stare.pub collection figures, format 1",
+  "description": "stare.pub/collection.json: how many decisions stare.pub holds, the years they cover and where they come from, as the site's own pages state them. Each site release writes it from the index build that was live then, which `index_version` names, so after an index build goes live it keeps the previous build's figures until the next site release. The live build is the one idx.stare.pub/manifest.json names. New sources and fields can appear within format 1, so ignore the ones you don't know.",
+  "type": "object",
+  "required": ["$schema", "format", "license", "index_version", "index_generated_at", "decisions", "first_year", "last_year", "sources"],
+  "properties": {
+    "$schema": { "const": "https://stare.pub/schemas/collection.v1.schema.json" },
+    "format": { "const": 1, "description": "Changes when a field is renamed or removed, or counts something else." },
+    "license": {
+      "type": "object",
+      "description": "The licence this file is published under, and stare.pub as its source.",
+      "required": ["id", "name", "url", "source"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "The SPDX identifier (CC-BY-NC-ND-4.0)." },
+        "name": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "source": { "type": "string", "format": "uri", "description": "Where the file comes from: https://stare.pub." }
+      }
+    },
+    "index_version": {
+      "type": "string",
+      "pattern": "^v[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}(\\.[0-9]+)?$",
+      "description": "The index build every figure here was read from. Its files are under idx.stare.pub/v/<index_version>/."
+    },
+    "index_generated_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$",
+      "description": "When that build's report was written, in UTC."
+    },
+    "decisions": { "$ref": "#/$defs/count", "description": "Every decision held: the sum of the sources' `decisions`. The pages round it down to a tenth of a million." },
+    "first_year": { "$ref": "#/$defs/year", "description": "The earliest decision year, over every source." },
+    "last_year": { "$ref": "#/$defs/year", "description": "The latest decision year, over every source. Years after the CourtListener export's are typos in a source record and are left out." },
+    "sources": {
+      "type": "object",
+      "description": "The sources the decisions come from, by id. A decision is counted under one source only.",
+      "required": ["cap", "courtlistener"],
+      "properties": {
+        "cap": {
+          "$ref": "#/$defs/source",
+          "description": "The Caselaw Access Project's finished scan of the printed reporters.",
+          "required": ["first_year", "last_year", "volumes", "indexed_volumes", "volumes_without_scans"],
+          "properties": {
+            "name": { "description": "The source's name." },
+            "url": { "description": "The source's own page." },
+            "decisions": { "description": "CAP's cases in the index." },
+            "first_year": { "$ref": "#/$defs/year", "description": "The earliest decision year in CAP." },
+            "last_year": { "$ref": "#/$defs/year", "description": "The latest decision year in CAP." },
+            "volumes": { "$ref": "#/$defs/count", "description": "CAP's reporter volumes." },
+            "indexed_volumes": { "$ref": "#/$defs/count", "description": "How many of those volumes the index has." },
+            "volumes_without_scans": { "$ref": "#/$defs/count", "description": "How many of those volumes CAP published as text only, with no page scans." }
+          }
+        },
+        "courtlistener": {
+          "$ref": "#/$defs/source",
+          "description": "Decisions CAP doesn't hold, from CourtListener's bulk data (Free Law Project). Text only.",
+          "required": ["export"],
+          "properties": {
+            "name": { "description": "The source's name." },
+            "url": { "description": "The source's own page." },
+            "decisions": { "description": "CourtListener records in the index." },
+            "export": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The date of the CourtListener export the records come from." }
+          }
+        }
+      },
+      "additionalProperties": { "$ref": "#/$defs/source" }
+    }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "year": { "type": "integer", "minimum": 1000, "maximum": 9999 },
+    "source": {
+      "type": "object",
+      "required": ["name", "url", "decisions"],
+      "properties": {
+        "name": { "type": "string", "description": "The source's name." },
+        "url": { "type": "string", "format": "uri", "description": "The source's own page." },
+        "decisions": { "$ref": "#/$defs/count", "description": "The decisions counted under this source." }
+      }
+    }
+  }
+}

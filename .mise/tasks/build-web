@@ -4,4 +4,4 @@ set -euo pipefail
 
 npm --prefix web ci
 npm --prefix web run build
-STARE_REQUIRE_DIST=1 node --test web/tests/collection.test.js web/tests/stale-figures.test.js
+STARE_REQUIRE_DIST=1 node --test web/tests/collection.test.js web/tests/collectionjson.test.js web/tests/stale-figures.test.js

@@ -22,6 +22,14 @@ Primary use case: LLM citation validation. An MCP server or local tool takes a c
 
 ## Data
 
+<!-- figures:total -->
+**8.2 million decisions** (8,243,317) from 1658 to 2026, in index v2027.01.01.1.
+<!-- /figures:total -->
+
+[stare.pub/collection.json](https://stare.pub/collection.json) has these figures as JSON, for other sites
+and tools to read ([schema](schemas/collection.v1.schema.json)). `npm --prefix web run collection`
+writes the ones here from the live index.
+
 Built on the [Harvard Caselaw Access Project](https://case.law/) dataset:
 <!-- figures:cap -->
 - **6.9 million cases** (6,920,598) decided from 1658 to 2020
@@ -32,9 +40,9 @@ Built on the [Harvard Caselaw Access Project](https://case.law/) dataset:
 
 And on [CourtListener](https://www.courtlistener.com/)'s [bulk data](https://www.courtlistener.com/help/api/bulk-data/), from Free Law Project:
 <!-- figures:courtlistener -->
-- **863,228 case records** for cases CAP doesn't hold, from the export of 2026-09-30, at
-  `data.stare.pub/cl/c/<cluster_id>/<hash>.json.gz` and named by the index's `cl` lines
-  (index v2026.11.05.3); text only
+- **1,322,719 case records** for cases CAP doesn't hold, from the export of 2026-12-31, at
+  `data.stare.pub/cl/c/<cluster_id>/<hash>.json.gz` and named by the index's `cl`
+  lines; text only
 <!-- /figures:courtlistener -->
 - parallel citations from CourtListener's citation table, as `via=cl:<cluster>` aliases in the index
 - each record states its terms: the Public Domain Mark 1.0 in `license`, and CourtListener,
@@ -130,7 +138,7 @@ does the download, both signature checks, every hash check and the extraction in
 - [x] Website (stare.pub), with the brief checker at stare.pub/check
 - [x] CourtListener records for cases CAP doesn't hold, and its parallel citations (index v2026.10.22)
 - [x] Full-text search (stare.pub/search), on the RoaringBuckets search tree under each index build
-- [x] Archival PDFs: one PDF/A per volume with scans (39,963 of 40,622), at `data.stare.pub/pdf/`
+- [x] Archival PDFs: one PDF/A per CAP volume with scans, at `data.stare.pub/pdf/`
 - [x] Permanent addresses: `/k/<key>/` from the court record key ledger, `/c/` and `/d/<id>/` (#283)
 - [x] Self-hosted copies: tier 1 releases and `mirror-kit/` (#231); tiers 2 to 4 aren't published yet
 - [ ] DuckLake database

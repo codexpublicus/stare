@@ -44,9 +44,9 @@ runs:
         npm --prefix web run build
 
     # The figures in the built pages, llms.txt and the OG image are the ones the
-    # build read, and none of CAP's own is given as the whole collection's (#297).
+    # build read, so are /collection.json's (#378), and none of CAP's own is given as the whole collection's (#297).
     - name: Check the built figures
       shell: bash
       env:
         STARE_REQUIRE_DIST: '1'
-      run: node --test web/tests/collection.test.js web/tests/stale-figures.test.js
+      run: node --test web/tests/collection.test.js web/tests/collectionjson.test.js web/tests/stale-figures.test.js
