@@ -236,8 +236,8 @@ dependencies = [
 
 [[package]]
 name = "citare-core"
-version = "0.7.5"
-source = "git+https://github.com/codexpublicus/citare.git?tag=v0.7.5#8986d6832ab4ed7def8fc6664be7585e6f3e92da"
+version = "0.7.7"
+source = "git+https://github.com/codexpublicus/citare.git?tag=v0.7.7#fc1e4c985cc5ff42f0838f40c7189e90fea734d7"
 dependencies = [
  "aho-corasick",
  "citare-data-build",
@@ -254,9 +254,10 @@ dependencies = [
 
 [[package]]
 name = "citare-data-build"
-version = "0.7.5"
-source = "git+https://github.com/codexpublicus/citare.git?tag=v0.7.5#8986d6832ab4ed7def8fc6664be7585e6f3e92da"
+version = "0.7.7"
+source = "git+https://github.com/codexpublicus/citare.git?tag=v0.7.7#fc1e4c985cc5ff42f0838f40c7189e90fea734d7"
 dependencies = [
+ "indexmap",
  "regex",
  "regex-syntax",
  "serde",
